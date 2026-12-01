@@ -1510,3 +1510,36 @@ button.ct-prop{border:0;cursor:pointer;font:inherit;font-size:11px}.ct-prop.off{
 .ct-cost.free{color:inherit}  /* 버튼 글자색 그대로(색 팔레트에 맞춤) */
 #conti .ct-nairef{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 #conti .ct-nairef small{color:var(--t3);font-size:11px}
+/* 러프 원고 불러오기 */
+body.rimp-on{overflow:hidden}
+.rimp{position:fixed;inset:0!important;margin:0!important;max-width:none!important;z-index:2147483000;background:var(--bg);overflow:auto}
+.rimp-in{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+.rimp-h{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.rimp-h h2{margin:0 0 4px;font-size:22px}.rimp-h p{margin:0;color:var(--t2);font-size:13.5px;line-height:1.6;max-width:720px}
+.rimp-body{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:20px;align-items:start}
+.rimp-pages{display:flex;flex-direction:column;gap:12px;position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto}
+.rimp-drop{box-sizing:border-box;width:100%;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:110px;border:1.5px dashed var(--line2);border-radius:12px;cursor:pointer;color:var(--t2);font-size:14px}
+.rimp-drop b{font-size:22px}.rimp-drop small{font-size:12px;color:var(--t3)}.rimp-drop.over{border-color:var(--blue,#2d71f7)}
+.rimp-page{margin:0}.rimp-page figcaption{font-size:12px;color:var(--t2);display:flex;gap:8px;align-items:center;margin-bottom:4px}
+.rimp-pv{position:relative;width:100%;border:1px solid var(--line2);border-radius:6px;overflow:hidden;background:#fff}
+.rimp-pv img{position:absolute;inset:0;width:100%;height:100%}
+.rimp-b{position:absolute;border:2px solid #2d71f7;box-sizing:border-box;font-style:normal}
+.rimp-b.text{border-color:#f59e0b}.rimp-b.fill{border-color:#a855f7}
+.rimp-b em{position:absolute;left:0;top:0;font:600 10px/1.4 var(--font);font-style:normal;background:inherit;color:#fff;padding:0 3px;background:#2d71f7}
+.rimp-b.text em{background:#f59e0b}.rimp-b.fill em{background:#a855f7}
+.rimp-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.rimp-msg{font-size:13px;color:var(--t2)}
+.rimp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.rimp-cut{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding:10px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
+.rimp-thumb{position:relative;display:flex;align-items:flex-start;justify-content:center;background:#fff;border-radius:6px;overflow:hidden;min-height:60px}
+.rimp-thumb img{width:100%;height:auto;max-height:220px;object-fit:contain}.rimp-thumb span{font-size:12px;color:var(--t3);padding:20px 4px}
+.rimp-thumb small{position:absolute;left:4px;top:4px;background:var(--accent-ink,#333);color:var(--bg,#fff);font-size:11px;font-weight:700;border-radius:999px;padding:0 6px}
+.rimp-f{display:flex;flex-direction:column;gap:6px;min-width:0}.rimp-f label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--t2);min-width:0}
+.rimp-f input,.rimp-f select,.rimp-f textarea{flex:1;min-width:0;height:30px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line2);border-radius:7px;background:var(--bg);color:var(--t1);font:13px var(--font)}
+.rimp-f textarea{height:auto!important;min-height:30px;max-height:160px;padding:5px 8px;resize:vertical;line-height:1.5}.rimp-f select{flex:0 0 auto}
+.rimp-row{display:flex;gap:10px;flex-wrap:wrap}.rimp-row>label{flex:1 1 150px}.rimp-ck{flex:0 0 auto!important}.rimp-ck input{flex:0 0 auto;height:auto}
+.rimp-ops{align-items:center}.rimp-ops code{flex:1;font-size:11.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rimp-foot{position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:12px 0;background:var(--bg);font-size:13px;color:var(--t2)}
+#conti .ct-drop img.ct-rough{opacity:.55}
+@media(max-width:760px){.rimp-body{grid-template-columns:1fr}.rimp-pages{position:static;max-height:none}.rimp-cut{grid-template-columns:84px minmax(0,1fr)}}
+.rimp-f label{align-items:flex-start}.rimp-f label>input,.rimp-f label>select{align-self:center}.rimp-f label{line-height:30px}
+body.rimp-on .toast{z-index:2147483600}

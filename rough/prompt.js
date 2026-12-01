@@ -155,6 +155,7 @@
     const handPose = poses.some(x => /손|끌어안|어깨|총/.test(x[2])) || (main && actOf(main.name).length > 0);
     const cast = [main, ...oth].filter(Boolean), insert = p.shot === '디테일' || (O && O.mode === 'detail'), tiny = p.shot === '설정' || p.shot === '전경' || (O && O.mode === 'distant');
     const refs = cast.filter(c => sheet.has(c.name)), propsOn = O ? (ctx.props?.(p) || []).filter(x => (O.props || []).some(v => v.name === x.name)) : (ctx.props?.(p) || []);
+    const RG = ctx.rough || {};  // 러프 원고에서 읽은 이 컷 메모(배경·칸·그라데이션·효과)와 러프 그림 유무
     const dropped = (O && O.read && O.read.dropped) || [], together = (O && O.read && O.read.spatial) || [], crowd = (O && O.read && O.read.crowd) || [];
     const HANDF = { 설렘: '손끝이 조심스럽고 망설이는 힘', 긴장: '손가락 마디가 하얗게 설 만큼 꽉 쥠', 분노: '거칠게 움켜쥠, 힘줄이 드러남', 다정: '감싸듯 부드럽게', 놀람: '갑자기 멈춘 손, 손가락이 펴짐', 결의: '단단하고 흔들림 없이' };
     const touch = O && (together.length || cast.some(c => actOf(c.name).some(t => /hug|embrac|holding hands|kiss|carrying|grabbing|headpat|lap pillow|leaning on|being held|piggyback/.test(t))));
@@ -171,10 +172,11 @@
       `- 크기: ${sp.W} × ${sp.H}px 권장${sp.exact ? ` · 표준 비율 ${sp.near}로 그대로 생성 가능` : ` · 이 비율을 고를 수 없으면 가장 가까운 ${sp.near}로 만들고 위아래(또는 좌우)를 잘라 ${sp.ratio}에 맞춤`}`,
       `- 한 장에 이 컷 하나만. 칸 테두리·여러 칸 나눔·여백 프레임 없이 그림이 화면 끝까지 차게`,
       style && '§', style && `■ 화풍`, style && `- ${style.trim()}`, palette.length ? `- 주요 색: ${palette.slice(0, 5).join(' ')} 계열` : '',
-      ...(refs.length ? ['§', `■ 참고 이미지 (함께 올린 캐릭터 시트 ${refs.length}장)`,
+      ...(refs.length || RG.img ? ['§', `■ 참고 이미지 (함께 올린 그림 ${refs.length + (RG.img ? 1 : 0)}장)`,
         ...refs.map((c, n) => `- ${n + 1}번 이미지 = ${c.name}: 얼굴·머리 모양·의상·색·화풍을 이 시트와 똑같이(포즈·배경은 따르지 말 것)`),
-        cast.length > refs.length ? `- 시트가 없는 인물(${cast.filter(c => !sheet.has(c.name)).map(c => c.name).join('·')})은 아래 외형 설명대로, 같은 화풍으로` : '',
-        `- 그림 전체 화풍(선·채색·명암)도 캐릭터 시트와 같게`] : []),
+        refs.length && cast.length > refs.length ? `- 시트가 없는 인물(${cast.filter(c => !sheet.has(c.name)).map(c => c.name).join('·')})은 아래 외형 설명대로, 같은 화풍으로` : '',
+        refs.length ? `- 그림 전체 화풍(선·채색·명암)도 캐릭터 시트와 같게` : '',
+        RG.img ? `- ${refs.length + 1}번 이미지 = 이 컷의 러프(작가가 그린 구도): 인물 위치·크기·몸 방향·자세·손·시선, 카메라 거리·각도, 소품·배경 배치를 그대로 따름. 러프의 선 굵기·민머리 인물·말풍선·메모 글씨·화살표·'그라데이션' 글자는 그리지 말 것` : ''] : []),
       ...(ctx.sheet ? ['§', `■ 참고 이미지 (함께 올린 참고 시트 한 장)`,
         ...cast.map(c => ctx.sheet.charImg.includes(c.name) ? `- ${c.name}: 시트 A칸 '${c.name}' 그림과 얼굴·머리 모양·의상·색을 똑같이` : `- ${c.name}: 시트 A칸 '${c.name}' 외형 설명대로`),
         ctx.sheet.scene ? `- 배경·색: 시트 B칸 장면 이미지의 분위기·빛·색감을 따름` : `- 색·화풍: 시트 B칸의 화풍 설명을 따름`,
@@ -223,6 +225,12 @@
       place ? `- 장소: ${place[2]}` : O && (O.place || []).length ? `- 장소: ${O.place.join(', ')}` : '',
       light ? `- 빛: ${light[2]}. 주광은 화면 ${oppKo} 위에서 비스듬히 들어와 ${insert ? '손과 소매의 윤곽에 밝은 테두리를 만듦' : main && !tiny ? main.name + '의 얼굴 ' + oppKo + ' 절반을 밝힘' : '공간에 긴 그림자를 만듦'}` : '',
       mood ? `- 분위기: ${mood[1]}` : '',
+      (RG.note || RG.background || RG.frame || RG.gradient || RG.effects) ? '§' : '', (RG.note || RG.background || RG.frame || RG.gradient || RG.effects) ? `■ 러프 원고 연출 메모` : '',
+      RG.note ? `- 작가 메모: ${RG.note}` : '',
+      RG.background === '생략' ? '- 배경 생략: 배경을 그리지 말고 흰 바탕(또는 아주 옅은 단색)에 인물·소품만' : RG.background === '효과' ? '- 배경 대신 효과만: 빛·반짝임 같은 효과로 바탕을 채움' : RG.background === '어둠' ? '- 어둠 속: 바탕은 어둡게, 보여야 할 것만 빛을 받게' : '',
+      RG.frame === '사선' ? '- 칸이 비스듬한 사선 칸: 화면 가장자리를 기울어진 테두리로 자른 느낌(테두리 선은 그리지 말고 구도만 기울게)' : RG.frame === '테두리 없음' ? '- 테두리 없는 칸: 그림 가장자리가 흰 바탕으로 자연스럽게 사라지게' : '',
+      RG.gradient ? `- 그라데이션: 이 컷 ${RG.gradient === '위로' ? '위쪽' : RG.gradient === '양쪽' ? '위아래' : '아래쪽'} 배경이 다음 화면으로 부드럽게 이어지게(가장자리를 흰색으로 서서히 옅게)` : '',
+      RG.effects ? `- 효과: ${RG.effects}` : '',
       '§',
       `■ 앞뒤 컷과의 이어짐`,
       prev ? `- 앞 컷: ${dot(prev.act)}${p.trans ? ` → ${p.trans}: ${TRANS[p.trans] || ''}` : ''}` : '- 씬의 첫 컷: 장소와 시간을 처음 세움',

@@ -332,3 +332,54 @@ export async function refineNaiCuts(apiKey, payload, ns, { onStatus } = {}) {
   const r = await run(apiKey, NAI_SYS, SCHEMA_NAI, sceneBlocks(payload, `위 씬에서 ${ns.join(', ')}번 컷의 NovelAI V4.5 태그만 짜줘. 앞서 받은 응답에 이 컷들이 빠져 있었다.${onlyAsk(ns)}`), onStatus);
   return { cuts: (r.out.cuts || []).filter(c => ns.includes(c.n)), props: r.out.props || [], actions: r.out.actions || [], places: r.out.places || [], model: r.model };
 }
+
+// ---------- 러프 원고 분석: 컷 그림 + 연출 메모가 같이 그려진 러프를 읽어 컷마다 샷·앵글·인물·동작·대사·효과음·메모 ----------
+const SYSTEM_ROUGH = `너는 한국 웹툰 러프(콘티) 원고를 읽는 연출 보조다. 그림은 세로로 긴 러프를 위에서 아래로 자른 조각들이고, 프로그램이 미리 나눈 덩어리 번호(예: p1-3)와 종류(그림 컷 / 글 / 회색 면)가 조각마다 적혀 있다.
+
+할 일: 러프를 읽는 순서대로 컷 목록을 만든다.
+- 컷 하나 = 그림 컷 덩어리 하나(가끔 둘 이상이 한 컷이면 함께, 한 덩어리에 컷이 둘이면 같은 덩어리를 두 컷에 나눠 적는다). blocks에 그 덩어리 번호를 적는다.
+- 글 덩어리는 대개 그 컷의 연출 메모다(컷 바로 아래, 또는 바로 위에 붙어 있음 — 위치와 내용으로 어느 컷 메모인지 판단). 메모 원문은 note에 그대로 옮긴다. 메모에 적힌 샷(클로즈업·미디움 샷·풀 샷·옆모습…)·앵글(하이앵글·로우앵글…)·배경 생략·이미지 컷·강조 컷을 각 필드에 반영한다.
+- 컷 사이에 덩그러니 놓인 짧은 글(장 제목, '조심해야 할 관계' 같은 문구)은 화면에 들어가는 식자다. 앞뒤 어느 컷에 붙는지 보고 그 컷 caption에 넣거나, 홀로 있으면 kind "caption" 컷으로 만든다(blocks에 그 글 덩어리).
+- '그라데이션'과 화살표: 화살표가 가리키는 방향으로 배경색이 바뀌며 이어진다는 연출 지시다. 그 컷의 gradient에 "아래로"/"위로"/"양쪽"으로 적는다. 화살표·'그라데이션' 글자 자체는 컷이 아니다(그것만 있는 덩어리는 어느 컷에도 넣지 않아도 됨).
+- 그림 안의 둥근 말풍선 글은 dialogs(누가 말하는지 메모·그림으로 판단, 모르면 who 빈 글). 큰 붓글씨 의성어·의태어(예: 훅, 저벅)는 sfx.
+- who: 그 컷에 보이는 인물 이름(메모에 적힌 이름 우선, 입력 chars 이름 그대로). 모르면 빈 배열.
+- action: 그 컷에서 인물이 무엇을 하는지 한국어 한 문장(예: "해바라기 밭에 뒷짐 지고 서서 옆을 본다"). 그림에 보이는 자세·손·시선·소품을 구체적으로, 안 보이는 것은 지어내지 않는다.
+- shot은 설정·전경·전신·중경·클로즈업·디테일·효과 배경 중 하나(메모가 없으면 그림의 인물 크기로: 몸 전체+공간 넓음=전경, 몸 전체=전신, 허리 위=중경, 얼굴·어깨=클로즈업, 손·소품 하나=디테일). angle은 아이레벨·하이앵글·로우앵글·탑뷰.
+- background: 배경을 그렸으면 "있음", 메모에 '배경 생략'이거나 비었으면 "생략", 빛·반짝임 같은 효과만이면 "효과", 어둠 속이면 "어둠". frame: 네모 칸이면 "네모", 비스듬하면 "사선", 테두리 없이 흩어지면 "테두리 없음".
+- effects: 반짝임·빛줄기·마법 효과·집중선처럼 그림에 있는 효과를 짧게. emphasis: 메모에 '강조 컷'이거나 크게 강조된 컷이면 true.
+- props: 컷에 보이는 중요한 소품 이름(예: 복숭아 꽃가지).
+- chars: 러프에 나오는 인물 이름과, 메모·그림에서 알 수 있는 외형·역할(한국어 한두 문장, 모르면 빈 글).`;
+const SCHEMA_ROUGH = {
+  type: 'object',
+  properties: {
+    cuts: { type: 'array', items: { type: 'object', properties: {
+      kind: { type: 'string', enum: ['cut', 'caption'] },
+      blocks: { type: 'array', items: { type: 'string' } },
+      shot: { type: 'string', enum: ['설정', '전경', '전신', '중경', '클로즈업', '디테일', '효과 배경', ''] },
+      angle: { type: 'string', enum: ['아이레벨', '하이앵글', '로우앵글', '탑뷰', ''] },
+      who: { type: 'array', items: { type: 'string' } },
+      action: { type: 'string' },
+      dialogs: { type: 'array', items: { type: 'object', properties: { who: { type: 'string' }, text: { type: 'string' } }, required: ['who', 'text'], additionalProperties: false } },
+      sfx: { type: 'array', items: { type: 'string' } },
+      caption: { type: 'string' },
+      note: { type: 'string' },
+      gradient: { type: 'string', enum: ['', '아래로', '위로', '양쪽'] },
+      background: { type: 'string', enum: ['있음', '생략', '효과', '어둠'] },
+      frame: { type: 'string', enum: ['네모', '사선', '테두리 없음'] },
+      effects: { type: 'string' },
+      emphasis: { type: 'boolean' },
+      props: { type: 'array', items: { type: 'string' } },
+    }, required: ['kind', 'blocks', 'shot', 'angle', 'who', 'action', 'dialogs', 'sfx', 'caption', 'note', 'gradient', 'background', 'frame', 'effects', 'emphasis', 'props'], additionalProperties: false } },
+    chars: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, look: { type: 'string' } }, required: ['name', 'look'], additionalProperties: false } },
+  },
+  required: ['cuts', 'chars'],
+  additionalProperties: false,
+};
+// parts: [{label, data(base64 jpeg)}] — 조각마다 덩어리 설명 글 + 그림. chars: 설정집 인물 이름
+export async function analyzeRough(apiKey, { parts, chars = [] }, { onStatus } = {}) {
+  const content = [];
+  parts.forEach(pt => { content.push({ type: 'text', text: pt.label }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: pt.data } }); });
+  content.push({ type: 'text', text: `설정집 인물: ${chars.length ? chars.join(', ') : '(없음)'}\n위 러프를 위에서 아래 순서로 읽어 컷 목록을 만들어줘.` });
+  const r = await run(apiKey, [{ type: 'text', text: SYSTEM_ROUGH, cache_control: { type: 'ephemeral' } }], SCHEMA_ROUGH, content, s => onStatus?.(s.replace('씬을 읽는', '러프를 읽는')));
+  return { cuts: r.out.cuts || [], chars: r.out.chars || [], model: r.model, usage: r.usage };
+}

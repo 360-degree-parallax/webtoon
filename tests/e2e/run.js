@@ -153,6 +153,39 @@ test('콘티 프롬프트 수정: 저장 → 복사·저장 파일에 반영 · 
   assert(await ev(() => naiCuts()[0].o.chars[0].prompt !== 'girl, red dress'), '자동으로 되돌림');
   assert(await ev(() => naiCuts()[1].o.edited !== true), '다른 컷은 그대로');
 });
+test('러프 원고 불러오기: 덩어리 나눔 → 분석 → 새 씬 → 콘티 GPT 프롬프트에 러프', async ({p, ev}) => {
+  await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
+    "export async function analyzeRough(k,a){window._rparts=a.parts;return {cuts:[" +
+    "{kind:'caption',blocks:['p1-2'],shot:'',angle:'',who:[],action:'',dialogs:[],sfx:[],caption:'제 4장',note:'',gradient:'',background:'있음',frame:'네모',effects:'',emphasis:false,props:[]}," +
+    "{kind:'cut',blocks:['p1-1'],shot:'전신',angle:'아이레벨',who:['은휘'],action:'해바라기 밭에 뒷짐 지고 서 있다',dialogs:[{who:'은휘',text:'어때 마음에 들어?'}],sfx:['훅'],caption:'',note:'강조 컷. 옆모습.',gradient:'아래로',background:'있음',frame:'네모',effects:'',emphasis:true,props:['복숭아 꽃가지']}," +
+    "{kind:'cut',blocks:['p1-3'],shot:'',angle:'하이앵글',who:['은휘'],action:'해바라기 밭을 가로질러 걷는다',dialogs:[],sfx:['저벅'],caption:'',note:'하이앵글, 풀 샷',gradient:'',background:'생략',frame:'사선',effects:'',emphasis:false,props:[]}],chars:[{name:'은휘',look:''}],model:'test'}}" +
+    "export function explain(e){return String(e)}"}));
+  // 흰 바탕에 컷 두 개(테두리 + 사람 모양) · 사이에 메모 글 한 줄
+  const png = await ev(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 1200; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 1200); g.strokeStyle = '#000'; g.lineWidth = 3;
+    g.strokeRect(10, 50, 280, 400); g.beginPath(); g.arc(150, 150, 30, 0, 7); g.moveTo(150, 180); g.lineTo(150, 380); g.stroke();
+    g.fillStyle = '#000'; g.font = '14px sans-serif'; g.fillText('강조 컷. 옆모습.', 90, 480);
+    g.strokeRect(10, 600, 280, 500); g.beginPath(); g.arc(150, 760, 20, 0, 7); g.moveTo(150, 780); g.lineTo(150, 900); g.stroke(); return c.toDataURL('image/png').split(',')[1]; });
+  await ev(() => { setKey('sk-test', 'session'); showView('write'); });
+  await p.click('[data-act="roughimp"]'); await p.waitForSelector('#rimp:not([hidden])');
+  await p.setInputFiles('#rimp [data-r="file"]', { name: 'rough-1.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await p.waitForSelector('#rimp .rimp-b');
+  const kinds = await ev(() => RIMP.pages[0].seg.blocks.map(b => b.kind).join(','));
+  assert(kinds === 'panel,text,panel', '덩어리: 그림 컷·글·그림 컷 → ' + kinds);
+  await p.click('#rimp [data-r="analyze"]'); await p.waitForSelector('#rimp .rimp-cut');
+  assert(await ev(() => window._rparts.length >= 1 && /p1-1 그림 컷/.test(window._rparts[0].label) && window._rparts[0].data.length > 100), 'Claude에 그림 조각과 덩어리 번호를 보냄');
+  assert((await ev(() => document.querySelectorAll('#rimp .rimp-cut').length)) === 3, '컷 3개(식자 1 + 그림 2)');
+  await p.fill('#rimp .rimp-cut[data-k="2"] [data-f="action"]', '해바라기 밭을 가로질러 천천히 걷는다');
+  await p.click('#rimp [data-r="make"]'); await p.waitForTimeout(800);
+  const sc = await ev(() => ({ cuts: SCENES[SCUR].cuts, pe: SCENES[SCUR].pageEdits, view: VIEW, rough: Object.keys(IMG.rough).filter(k => k.includes(SCENES[SCUR].id)).length }));
+  assert(sc.cuts.length === 3 && sc.cuts[0] === '[제 4장]', '식자 컷: ' + sc.cuts[0]);
+  assert(/^@은휘 해바라기 밭에 뒷짐 지고 서 있다 \{전신, 아이레벨, 하이라이트, 길이 [\d.]+/.test(sc.cuts[1]) && sc.cuts[1].includes('@은휘 "어때 마음에 들어?"') && sc.cuts[1].includes('-훅-'), '컷 글(씬 문법): ' + sc.cuts[1]);
+  assert(sc.cuts[2].includes('천천히 걷는다') && sc.cuts[2].includes('하이앵글'), '표에서 고친 동작 반영');
+  assert(sc.pe[1].rough.gradient === '아래로' && sc.pe[2].rough.background === '생략' && sc.rough === 2 && sc.view === 'layout', '러프 메모·러프 그림 저장, 콘티로 이동');
+  await p.locator('#conti .ccard').nth(1).waitFor();
+  const gp = await ev(() => gptOf(naiCuts()[1]));
+  assert(/이 컷의 러프/.test(gp) && /그라데이션: 이 컷 아래쪽/.test(gp) && /작가 메모: 강조 컷/.test(gp), 'GPT 프롬프트에 러프 그림·메모·그라데이션');
+  assert(await ev(() => !!document.querySelector('#conti .ccard:nth-of-type(2) a[download*="러프"]') && !!document.querySelector('#conti img.ct-rough')), '콘티에 러프 그림·저장 링크');
+});
 test('레퍼런스 필터(인물 수·시선)', async ({p, ev}) => {
   await ev(() => showView('webtoon')); await p.waitForTimeout(1200);
   await ev(() => selectPageCut([...document.querySelectorAll('#reader [data-slot-index]')][0])); await ev(() => document.querySelector('[data-at="ref"]')?.click()); await p.waitForTimeout(600);

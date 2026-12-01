@@ -1,5 +1,5 @@
 // 자동 생성: tools/build_app.py — 고치지 말고 rough/src/의 조각을 고친 뒤 다시 만드세요
-// src/app-core.js → src/app-setbook.js → src/app-scene.js → src/app-edit.js → src/app-edit2.js → src/app-views.js → src/app-layers.js
+// src/app-core.js → src/app-setbook.js → src/app-scene.js → src/app-edit.js → src/app-edit2.js → src/app-views.js → src/app-layers.js → src/app-import.js
 // 러프 툴 본체 1/6 — 공통: 계산·읽기·표·메뉴·그리기·식자·참고 이미지·프롬프트 내보내기
 // 원본 조각: tools/build_app.py가 6개를 순서대로 이어 rough/app.js를 만듦(사이트는 app.js 하나를 실음 — 조각끼리 불러올 때 서로 부르는 곳이 많아 따로 싣지 않음)
 // UX 시안(docs/ux-brief-plan.md): 기본은 채택안 C(컷 우선). ?ux=A(예전 화면) · B(문구 정리)는 사람 확인이 끝날 때까지 비교용으로 남김
@@ -566,7 +566,7 @@ function render(){state.svg=renderSVG(state.panels,state.sel,'c',true,null,false
 
 
 // ---------- reference images (캐릭터·장면) ----------
-const IMG={char:{},scene:[],cut:{},lybg:{},lib:{},lore:{},world:null,wlib:{},bg:{},overlay:{}};let target=null,showUnder=true;
+const IMG={char:{},scene:[],cut:{},rough:{},lybg:{},lib:{},lore:{},world:null,wlib:{},bg:{},overlay:{}};let target=null,showUnder=true;
 const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('rough-refs',1);r.onupgradeneeded=()=>r.result.createObjectStore('refs',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
   const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('refs',mode);const st=t.objectStore('refs');const out=fn(st);t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error)}));
   return{getDoc:id=>tx('readonly',st=>st.get(id)).catch(()=>null),putDoc:o=>tx('readwrite',st=>st.put(o)).catch(()=>{}),all:()=>tx('readonly',st=>st.getAll()).then(r=>r.filter(x=>x.kind!=='doc')).catch(()=>[]),allDocs:()=>tx('readonly',st=>st.getAll()).then(r=>r.filter(x=>x.kind==='doc')).catch(()=>[]),put:o=>tx('readwrite',st=>st.put(o)).then(r=>{saveOk();return r}).catch(e=>{saveFail(e,'이미지')}),del:id=>tx('readwrite',st=>st.delete(id)).catch(()=>{})}})();
@@ -630,7 +630,7 @@ slotsEl.forEach(el=>{
 document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();if(VIEW==='layout'&&!(target&&(target.kind==='cut'||target.kind==='char'))&&CT_CUR>=0)target={kind:'cut',key:String(CT_CUR)};if(VIEW==='layout'&&!(target&&(target.kind==='cut'||target.kind==='char'))){toast('그림을 넣을 컷의 \'전체 복사\'를 먼저 누르거나 컷을 골라 주세요');return}if(target&&target.kind==='cut'){attachCuts([f],+target.key);return}attach(f,target||{kind:'scene',key:'__new'})});
 try{showUnder=localStorage.getItem('rough-under')!=='0'}catch(_){}$('#under').setAttribute('aria-pressed',showUnder);
 $('#under').onclick=()=>{showUnder=!showUnder;$('#under').setAttribute('aria-pressed',showUnder);try{localStorage.setItem('rough-under',showUnder?'1':'0')}catch(_){}render()};
-idb.all().then(rows=>{for(const r of rows){if(r.kind==='char')IMG.char[r.name]=r;else if(r.kind==='layerbg')IMG.lybg[r.id]=r;
+idb.all().then(rows=>{for(const r of rows){if(r.kind==='char')IMG.char[r.name]=r;else if(r.kind==='layerbg')IMG.lybg[r.id]=r;else if(r.kind==='rough')IMG.rough[r.id]=r;
   // 예전에 레이어 배경을 한 컷 그림 자리에 넣었던 것은 레이어 배경 자리로 옮김(한 컷 그림과 따로)
   else if(r.kind==='cutimg'&&'layerBg' in r){const o={...r,id:r.id.replace(/^cut:/,'lyb:'),kind:'layerbg'};IMG.lybg[o.id]=o;idb.put(o);idb.del(r.id)}
   else if(r.kind==='cutimg')IMG.cut[r.id]=r;else if(r.kind==='libimg')IMG.lib[r.libId]=r;else if(r.kind==='loreimg')IMG.lore[r.loreId]=r;else if(r.kind==='worldimg')IMG.world=r;else if(r.kind==='wlibimg')IMG.wlib[r.libId]=r;else if(r.kind==='bgimg')IMG.bg[r.id]=r;else if(r.kind==='overlay')IMG.overlay[r.id]=r;else if(r.kind==='scene'||!r.kind)IMG.scene.push(r)}IMG.scene.sort((a,b)=>a.id.localeCompare(b.id));renderSlots();render();if(VIEW==='webtoon')renderWebtoon();seedDefaultImages()});
@@ -665,7 +665,7 @@ $('#keyform').addEventListener('submit',async e=>{e.preventDefault();const i=$('
   const keep=document.querySelector('#keyform [name=keep]:checked').value;setKey(k,keep);closeKey();toast(keep==='session'?'키를 연결했어요 (탭을 닫으면 지워져요)':'키를 연결했어요');if(keyThen){const f=keyThen;keyThen=null;f()}});
 function cutHead(p,i){return `${i+1}. ${p.who?p.who+' · ':''}${p.shot}·${p.ang}·${p.emo} ${p.i}${p.vng==='P'?' · 하이라이트':''}`}
 // 컷 이미지: 씬 id + 컷 순서로 저장, 글이 바뀌면 sig로 표시
-const cutId=(sid,i)=>`cut:${sid}:${i}`,lybId=(sid,i)=>`lyb:${sid}:${i}`;
+const cutId=(sid,i)=>`cut:${sid}:${i}`,lybId=(sid,i)=>`lyb:${sid}:${i}`,roughId=(sid,i)=>`rough:${sid}:${i}`;  // rough: 러프 원고에서 잘라 온 그 컷 그림(구도 참고)
 // 컷 그림: 요소별 레이어로 뽑기를 켜면 레이어 배경(IMG.lybg), 끄면 한 컷 그림(IMG.cut) — 편집·씬 미리보기·콘티가 모두 이걸 봄
 const layerOn=()=>typeof LAYER_MODE!=='undefined'&&!!LAYER_MODE;
 function cutImg(si,i,p){const r=(layerOn()?IMG.lybg:IMG.cut)[(layerOn()?lybId:cutId)(SCENES[si].id,i)];if(!r)return null;return{...r,stale:!!(p&&r.sig!==p.key)}}
@@ -676,7 +676,7 @@ function panelsOf(si){const out=[];RE.analyzeCuts(SCENES[si].cuts,engineChars())
 // 한 컷 그림(IMG.cut)과 요소별 레이어 배경(IMG.lybg)을 같은 규칙으로 옮김
 function remapCuts(si,mutate){const sc=SCENES[si];
   const before=si===SCUR&&state.panels.length?state.panels:panelsOf(si),recs=[],seen={};
-  const STORES=[[IMG.cut,cutId],[IMG.lybg,lybId]];
+  const STORES=[[IMG.cut,cutId],[IMG.lybg,lybId],[IMG.rough,roughId]];
   before.forEach((p,n)=>{const s=cutSlot(p,n),o=(seen[s]=(seen[s]||0)+1)-1;STORES.forEach(([M,idf],k)=>{const r=M[idf(sc.id,n)];if(r)recs.push({r,s,o,k,fresh:r.sig===p.key})})});
   const map=mutate();if(!map||!recs.length)return;
   const after=panelsOf(si),bySlot={};after.forEach((p,n)=>(bySlot[cutSlot(p,n)]??=[]).push(n));
@@ -2535,7 +2535,9 @@ const genOf=i=>{const p=state.panels[i],k=cutIdxOf(p),v=k<0?null:(SCENES[SCUR].p
 function setGen(i,v){const p=state.panels[i],k=cutIdxOf(p);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(v===(SCENES[SCUR].gen||'gpt'))delete ed.gen;else ed.gen=v;saveScenes();renderConti()}
 const sheetNames=()=>naiChars().filter(c=>IMG.char[c.name]).map(c=>c.name);
 function gptOf(x,L){{const e=promptEditOf(x.i);if(e&&e.gpt!=null)return e.gpt}const ps=state.panels,ref=dbRefOf(x.p);
-  return RP.cut(x.p,x.i,ps,{chars:naiChars(),style:NAISTYLE,nai:x.o,refNames:sheetNames().filter(n=>(x.o.layerCast||[]).some(c=>c.name===n)),props:propsFor,dbRef:ref&&{...ref,text:CUTTEXT?.get(ref.id)||''},sceneMood:sceneMoodOf(SCUR),an:state.an.map(a=>a&&{narr:narrLabel(a.narr),goal:a.goal})}).natural}
+  return RP.cut(x.p,x.i,ps,{chars:naiChars(),style:NAISTYLE,nai:x.o,refNames:sheetNames().filter(n=>(x.o.layerCast||[]).some(c=>c.name===n)),props:propsFor,dbRef:ref&&{...ref,text:CUTTEXT?.get(ref.id)||''},sceneMood:sceneMoodOf(SCUR),an:state.an.map(a=>a&&{narr:narrLabel(a.narr),goal:a.goal}),rough:roughOf(x.i)}).natural}
+// 러프 원고에서 온 컷: 메모(pageEdits[컷].rough) + 잘라 둔 러프 그림(IMG.rough)
+function roughOf(i){const k=cutIdxOf(state.panels[i]),m=k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.rough,img=IMG.rough[roughId(SCENES[SCUR].id,i)];return m||img?{...(m||{}),img:!!img}:null}
 // 연출 DB 근거: 이 컷 구도가 따른 실제 웹툰 컷(패턴의 원본 컷 ID → 샷·앵글은 패턴에서, 내용 글은 db/cut-text.json에서 생성 때만 읽음)
 let PATCUT=null,CUTTEXT=null;
 function dbRefOf(p){if(!p?.src)return null;if(!PATCUT){PATCUT=new Map();(PATS||[]).forEach(x=>(x.cuts||[]).forEach(c=>c.id&&PATCUT.set(c.id,c)))}
@@ -2714,15 +2716,15 @@ function renderConti(){const el=$('#conti');if(!el)return;const ps=state.panels,
       <label class="ct-filter"><span>빈 컷만</span><input type="checkbox" role="switch" data-ctempty${CT_EMPTY?' checked':''}><i aria-hidden="true"></i></label>
       <span class="ct-keys" title="J·K 다음·이전 컷 · C 지금 컷 프롬프트 복사 · Ctrl+V 복사한 컷에 그림 붙여 넣기"><span><kbd>J</kbd><kbd>K</kbd>이동</span><span><kbd>C</kbd>복사</span><span><kbd>Ctrl</kbd><kbd>V</kbd>붙여 넣기</span></span></nav>`;
   const LP=LAYER_MODE?layerPlan(SCUR):null;
-  el.innerHTML=head+sheetSection(L)+L.map(({p,i,o})=>{const im=cutImg(SCUR,i,p),ref=p.ref;
+  el.innerHTML=head+sheetSection(L)+L.map(({p,i,o})=>{const im=cutImg(SCUR,i,p),ref=p.ref,rgImg=IMG.rough[roughId(SCENES[SCUR].id,i)];
     return `<article class="ccard${CT_COPIED.has(i)?' copied':''}${i===CT_CUR?' cur':''}" data-ct="${i}"${CT_EMPTY&&im?' hidden':''}>
       <header><b class="ct-no">컷 ${i+1}</b><div class="ct-beat"><p data-work>${esc(p.act)}</p>${(o.props||[]).length||(o.propsOff||[]).length?`<span class="ct-props">${(o.props||[]).map(x=>`<button type="button" class="ct-prop${x.tags?'':' notag'}" data-propvis="${i}" data-name="${esc(x.name)}" title="고정 소품 · 화면에 보임${x.forced?'(직접 정함)':''} · ${esc(x.look||'형태 미정')}${x.tags?' · '+esc(x.tags):' · 태그는 컷 프롬프트 생성 때 Claude가 한 번 정해 고정해요'} · 누르면 화면 밖으로">◆${esc(x.name)}</button>`).join('')}${(o.propsOff||[]).map(x=>`<button type="button" class="ct-prop off" data-propvis="${i}" data-name="${esc(x.name)}" title="${x.why==='source'?'글에서 이 소품은 나온 것(빛·연기 등)의 출처로만 나와 화면에서 뺐어요':x.why==='absent'?'글에서 언급만 돼 화면에서 뺐어요':x.why==='said'?'대사·식자에만 나오고 행동 글에는 없어서 화면에서 뺐어요':'직접 화면 밖으로 정했어요'} · 누르면 화면에 보이게">◆${esc(x.name)} <small>화면 밖${x.emit.length?' · '+esc(x.emit[0])+'만':''}</small></button>`).join('')}</span>`:''}${o.missAct?`<span class="ct-miss" title="동작 사전에 없는 동작이에요 · 「컷 프롬프트 생성」을 누르면 Claude가 동작을 태그로 옮겨요 · 또는 이 컷 수정에서 요청을 적어 이 컷만 다시 만들 수 있어요">동작 태그를 못 찾았어요 · 컷 프롬프트 생성으로 채워요</span>`:''}<small>${esc([o.focus,p.shot,p.ang,p.emo].filter(Boolean).join(' · '))} · ${o.size.w}×${o.size.h}${o.size.exact?'':` <span class="ct-crop" title="생성 후 ${esc(o.size.crop)}">자르기</span>`}</small></div>${o.ai?'<span class="tag">Claude</span>':''}${o.ai&&(o.fixes||[]).length?`<span class="tag fix" title="Claude 결과에서 규칙과 어긋난 부분을 고쳤어요:&#10;${esc(o.fixes.join('\n'))}">자동 보정 ${o.fixes.length}</span>`:''}<button type="button" class="ct-edbtn" data-ctedit="${i}" aria-expanded="${CT_EDIT.has(i)}" title="이 컷의 구도·감정·길이를 고치고 프롬프트를 이 컷만 다시 만들어요">${CT_EDIT.has(i)?'수정 닫기':'이 컷 수정'+(ctNote(i).trim()||['shot','ang','emo','h'].some(f=>p.dir&&p.dir[f]!=null)?' •':'')}</button><button type="button" class="ct-del" data-ctdel="${i}" title="이 컷을 씬에서 지워요 · 씬·편집에도 반영 · Ctrl+Z로 되돌리기" aria-label="${i+1}번 컷 지우기">지우기</button></header>
       ${CT_EDIT.has(i)?ctEditor(p,i):''}
       <div class="ct-body">
-        ${LP?`<div class="ct-art">${layerPreview(LP[i],o)}</div>${layerRows(LP[i],o,dim)}`:`<div class="ct-art"><div class="drop ct-drop${im?' has':''}" style="aspect-ratio:${o.size.w}/${o.size.h}" tabindex="0" role="button" data-cutslot="${i}" aria-label="${i+1}번 컷 그림 ${im?'바꾸기':'넣기'}">${im?`<img src="${im.src}" alt="${i+1}번 컷"><span class="ct-swap" aria-hidden="true">그림 바꾸기</span><button class="x" data-delcut="${i}" aria-label="${i+1}번 컷 그림 빼기">×</button>`:`${ref?`<img class="ct-ref" src="${ref.thumb||ref.src}" alt="">`:''}<span class="ct-plus"><b>+</b>그림 넣기<small>${CT_COPIED.has(i)?'Ctrl+V로 붙여 넣기':'끌어다 놓아도 돼요'}</small></span>`}</div></div>
+        ${LP?`<div class="ct-art">${layerPreview(LP[i],o)}</div>${layerRows(LP[i],o,dim)}`:`<div class="ct-art"><div class="drop ct-drop${im?' has':''}" style="aspect-ratio:${o.size.w}/${o.size.h}" tabindex="0" role="button" data-cutslot="${i}" aria-label="${i+1}번 컷 그림 ${im?'바꾸기':'넣기'}">${im?`<img src="${im.src}" alt="${i+1}번 컷"><span class="ct-swap" aria-hidden="true">그림 바꾸기</span><button class="x" data-delcut="${i}" aria-label="${i+1}번 컷 그림 빼기">×</button>`:`${rgImg?`<img class="ct-ref ct-rough" src="${rgImg.src}" alt="${i+1}번 컷 러프">`:ref?`<img class="ct-ref" src="${ref.thumb||ref.src}" alt="">`:''}<span class="ct-plus"><b>+</b>그림 넣기<small>${CT_COPIED.has(i)?'Ctrl+V로 붙여 넣기':'끌어다 놓아도 돼요'}</small></span>`}</div></div>
         <div class="ct-prompt"><div class="ct-ph"><span class="ct-gen" role="group" aria-label="${i+1}번 컷 생성 방식">${['gpt','nai'].map(v=>`<button type="button" data-ctgen="${i}" data-v="${v}" aria-pressed="${genOf(i)===v}" title="${v==='gpt'?'GPT 이미지로 컷 전체를 그려요 · 캐릭터 시트를 참고 이미지로 함께 올려요':'NovelAI로 컷을 그려요 · 캐릭터는 잘 나오지만 상황 표현은 약해요'}">${v==='gpt'?'GPT':'NovelAI'}</button>`).join('')}</span><button class="tpill${CT_COPIED.has(i)?' done':''}" data-act="ncopyall" data-i="${i}">${CT_COPIED.has(i)?'✓ 복사<span class="lg">했어요</span>':'<span class="lg">프롬프트 </span>복사'}</button>${genOf(i)==='nai'?naiBusyBtn('cut:'+i,'<span class="lg">NovelAI로 </span>생성'+costLabel(naiCost(cutOpts(o,cutRefNames(o).map(()=>'x')))),`data-naigencut="${i}" data-naigenkey="cut:${i}"`):''}</div>
           ${genOf(i)==='gpt'?(()=>{const rs=sheetNames().filter(n=>(o.layerCast||[]).some(c=>c.name===n)),miss=(o.layerCast||[]).map(c=>c.name).filter(n=>!rs.includes(n));
-            return `<p class="ct-refs">${rs.length?`함께 올릴 캐릭터 시트: ${rs.map((n,k)=>`<b>${k+1}. ${esc(n)}</b>`).join(' ')}`:''}${miss.length?`${rs.length?' · ':''}<span class="ct-warn">시트 없음: ${miss.map(esc).join('·')} — 작화 설정에서 캐릭터 시트를 먼저 만들면 얼굴이 고정돼요</span>`:''}</p>`+gptBlk('GPT 이미지 프롬프트',gptOf({p,i,o}),`${i}|gpt`)})()
+            return `<p class="ct-refs">${rs.length?`함께 올릴 캐릭터 시트: ${rs.map((n,k)=>`<b>${k+1}. ${esc(n)}</b>`).join(' ')}`:''}${rgImg?`${rs.length?' · ':''}<b>${rs.length+1}. 러프</b> <a class="link" download="컷${i+1}-러프.jpg" href="${rgImg.src}">러프 저장</a>`:''}${miss.length?`${rs.length?' · ':''}<span class="ct-warn">시트 없음: ${miss.map(esc).join('·')} — 작화 설정에서 캐릭터 시트를 먼저 만들면 얼굴이 고정돼요</span>`:''}</p>`+gptBlk('GPT 이미지 프롬프트',gptOf({p,i,o}),`${i}|gpt`)})()
           :`${ctBlk('기본 프롬프트',o.base,dim,`${i}|base`)}${o.chars.map((c,n)=>ctBlk(`캐릭터 ${n+1} · ${esc(c.name)} <small>위치 ${c.pos.cell}</small>`,c.prompt,dim,`${i}|char|${c.name}`)).join('')}${o.uc?ctBlk('제외 태그 <small>Undesired Content에 추가 · 넓은 샷이 얼굴로 당겨지지 않게</small>',o.uc,dim):''}`}</div>`}
       </div></article>`}).join('')+(CT_EMPTY&&done===ps.length?'<p class="empty ct-alldone">모든 컷에 그림이 있어요</p>':'')}
 // 콘티에서 샷·앵글·감정 바꾸기: 컷 글의 {…} 연출 지시로 적음 → 씬 글·판정·러프·프롬프트·편집이 모두 같은 값을 봄
@@ -3195,3 +3197,95 @@ async function layerReuse(i,kind,key,src){const L=layerPlan(SCUR)[i],x=L&&layerI
   const a={...src,id:'overlay:'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)),layer:{kind,key,pose:x.pose,scene:sid,slot:L.slot}};
   IMG.overlay[a.id]=a;await idb.put(a);if(old){delete IMG.overlay[old.id];idb.del(old.id)}SCENES.forEach((_,si)=>syncLayers(si));renderConti();if(typeof rerenderCuts==='function')rerenderCuts();
   toast(`${i+1}번 컷 「${key}」에 고른 그림을 썼어요${poseShare(x)>1?` · 같은 자세 ${poseShare(x)}컷도 함께`:''}`,2400)}
+// 러프 본체 8/8 — 러프 원고 불러오기: 컷 그림 + 연출 메모가 같이 그려진 러프(세로 긴 그림 여러 장)를 읽어 새 씬으로
+// 1) 그림을 넣으면 그림만으로 컷·글·회색 면 덩어리를 나눔(rough-import.js, 바로 보임)
+// 2) 「분석」 → Claude가 덩어리 번호와 그림을 같이 보고 컷마다 샷·앵글·인물·동작·대사·효과음·메모·그라데이션(claude.js analyzeRough)
+// 3) 표에서 고치고 「새 씬으로 만들기」 → 컷 글(씬 문법) + 컷마다 러프 메모(pageEdits[컷].rough) + 잘라 낸 러프 그림(IMG.rough) → 콘티로
+const RIMP={pages:[],cuts:null,busy:false,msg:''};
+const RIMP_SHOTS=['설정','전경','전신','중경','클로즈업','디테일','효과 배경'],RIMP_ANGS=['아이레벨','하이앵글','로우앵글','탑뷰'];
+function rimpEl(){let el=$('#rimp');if(el)return el;el=document.createElement('section');el.id='rimp';el.className='rimp';el.hidden=true;el.setAttribute('aria-label','러프 원고 불러오기');document.body.appendChild(el);
+  el.addEventListener('click',rimpClick);el.addEventListener('change',rimpChange);el.addEventListener('input',rimpInput);
+  el.addEventListener('dragover',e=>{if(e.target.closest('.rimp-drop')){e.preventDefault();e.target.closest('.rimp-drop').classList.add('over')}});
+  el.addEventListener('dragleave',e=>e.target.closest('.rimp-drop')?.classList.remove('over'));
+  el.addEventListener('drop',e=>{const d=e.target.closest('.rimp-drop');if(!d)return;e.preventDefault();d.classList.remove('over');rimpAdd(e.dataTransfer.files)});
+  return el}
+function openRoughImport(){const el=rimpEl();el.hidden=false;document.body.classList.add('rimp-on');rimpRender();setTimeout(()=>el.querySelector('.rimp-close')?.focus(),0)}
+function closeRoughImport(){const el=$('#rimp');if(el)el.hidden=true;document.body.classList.remove('rimp-on')}
+async function rimpAdd(files){const fs=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));if(!fs.length)return;
+  RIMP.msg='그림을 읽는 중…';rimpRender();
+  for(const f of fs){const src=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(f)});
+    try{const im=await RoughImport.loadImage(src);RIMP.pages.push({name:f.name,src,im,seg:RoughImport.segment(im)})}catch(e){toast(`${f.name}: ${e.message}`)}}
+  RIMP.cuts=null;RIMP.msg='';rimpRender()}
+// 그림만으로 컷 나누기(Claude 없이): 그림 컷 덩어리마다 컷 하나, 바로 아래 글 덩어리는 메모로
+function rimpFallback(){const cuts=[];RIMP.pages.forEach((pg,pi)=>{const bl=pg.seg.blocks;bl.forEach((b,k)=>{if(b.kind==='text')return;
+  cuts.push({kind:'cut',blocks:[`p${pi+1}-${b.id}`],shot:'',angle:'',who:[],action:'',dialogs:[],sfx:[],caption:'',note:'',gradient:'',background:'있음',frame:'네모',effects:'',emphasis:false,props:[]})})});
+  RIMP.cuts=cuts;RIMP.msg=`그림만으로 ${cuts.length}컷으로 나눴어요 · 동작·대사는 비어 있어요(분석하면 채워져요)`;rimpRender()}
+async function rimpAnalyze(){if(RIMP.busy||!RIMP.pages.length)return;if(needKey()){openKey(rimpAnalyze);return}
+  RIMP.busy=true;RIMP.msg='Claude에 보내는 중…';rimpRender();
+  try{const parts=[];RIMP.pages.forEach((pg,pi)=>RoughImport.chunks(pg.im,pg.seg).forEach((ch,ci)=>{const bs=pg.seg.blocks.filter(b=>ch.blocks.includes(b.id));
+      parts.push({label:`[${pi+1}장 · 조각 ${ci+1}] 위→아래 덩어리: ${bs.map(b=>`p${pi+1}-${b.id} ${b.kind==='panel'?'그림 컷':b.kind==='text'?'글':'회색 면'}(세로 ${Math.round((b.y0-ch.y0)/(ch.y1-ch.y0)*100)}~${Math.round((b.y1-ch.y0)/(ch.y1-ch.y0)*100)}%)`).join(', ')||'없음'}`,data:ch.data})}));
+    const mod=await import('./claude.js');const r=await mod.analyzeRough(AIKEY,{parts,chars:CHARS.map(c=>c.name.trim()).filter(Boolean)},{onStatus:t=>{RIMP.msg=t;const m=$('#rimp .rimp-msg');if(m)m.textContent=t}});
+    RIMP.cuts=r.cuts.filter(c=>c.kind==='caption'?c.caption:(c.blocks||[]).length);RIMP.newChars=r.chars||[];RIMP.msg=`${RIMP.cuts.length}컷을 읽었어요 · 표에서 고친 뒤 새 씬으로 만들어 주세요`}
+  catch(err){console.warn(err);RIMP.msg='분석하지 못했어요 · '+(err?.message||err)}
+  finally{RIMP.busy=false;rimpRender()}}
+const rimpBlock=id=>{const m=/^p(\d+)-(\d+)$/.exec(id||'');if(!m)return null;const pg=RIMP.pages[+m[1]-1];const b=pg?.seg.blocks.find(x=>x.id===+m[2]);return b?{pg,b}:null};
+// 컷의 덩어리들을 합친 영역(같은 장 안)
+function rimpBox(c){const bs=(c.blocks||[]).map(rimpBlock).filter(Boolean);if(!bs.length)return null;const pg=bs[0].pg,same=bs.filter(x=>x.pg===pg).map(x=>x.b);
+  return{pg,b:{y0:Math.min(...same.map(b=>b.y0)),y1:Math.max(...same.map(b=>b.y1)),x0:Math.min(...same.map(b=>b.x0)),x1:Math.max(...same.map(b=>b.x1))}}}
+function rimpCrop(c){const x=rimpBox(c);return x?RoughImport.crop(x.pg.im,x.b,768,4):''}
+// 컷 → 씬 문법 글(@인물 동작 {샷, 앵글, 길이, 간격} / @인물 "대사" / -효과음- / [식자])
+function rimpScript(c,next){const L=[];if(c.caption)L.push(`[${c.caption.trim()}]`);if(c.kind==='caption')return L.join('\n');
+  let act=String(c.action||'').trim();const who=(c.who||[]).map(n=>n.trim()).filter(Boolean);
+  // 글에 나온 이름은 @이름으로, 안 나온 인물은 앞에 @이름을 붙임(엔진이 화면에 보이는 인물로 읽게)
+  const miss=[];who.forEach(n=>{if(act.includes(n))act=act.replace(n,'@'+n);else miss.push('@'+n)});if(miss.length)act=miss.join(' ')+' '+act;
+  const x=rimpBox(c),h=x?(x.b.y1-x.b.y0)/Math.max(1,x.b.x1-x.b.x0):1,nb=next&&rimpBox(next),gap=x&&nb&&nb.pg===x.pg?(nb.b.y0-x.b.y1)/x.pg.w:null;
+  const dirs=[c.shot,c.angle,c.emphasis&&'하이라이트',`길이 ${Math.max(.45,Math.min(2.4,h)).toFixed(2)}`,gap==null?'':gap>.6?'큰 쉼':gap>.3?'쉼':gap<.06?'붙임':''].filter(Boolean);
+  L.push(`${act||(who.length?'@'+who[0]:'(동작 없음)')}${dirs.length?` {${dirs.join(', ')}}`:''}`.trim());
+  (c.dialogs||[]).forEach(d=>{if(d.text)L.push(`${d.who?'@'+d.who.trim()+' ':''}"${d.text.trim()}"`)});
+  (c.sfx||[]).forEach(s=>{if(s.trim())L.push(`-${s.trim().replace(/-/g,'')}-`)});
+  return L.join('\n')}
+async function rimpMake(){const cuts=RIMP.cuts||[];if(!cuts.length)return;
+  const sid='s'+Date.now(),first=cuts.find(c=>(c.who||[]).length)?.who[0]||'';
+  const texts=cuts.map((c,k)=>rimpScript(c,cuts[k+1]));
+  const pageEdits=cuts.map(c=>c.kind==='caption'?null:{rough:{note:c.note||'',background:c.background||'',frame:c.frame||'',gradient:c.gradient||'',effects:c.effects||'',props:c.props||[]}});
+  saveScenes();SCENES.push({id:sid,title:`러프 불러오기${first?' · '+first:''}`,cuts:texts,pageEdits});saveScenes();
+  cuts.forEach((c,k)=>{if(c.kind==='caption')return;const src=rimpCrop(c);if(!src)return;const o={id:roughId(sid,k),kind:'rough',idx:k,src};IMG.rough[o.id]=o;idb.put(o)});
+  // 설정집에 없는 인물은 씬 화면의 '설정집에 없음' 칩으로 추가 제안(여기서는 외형 메모만 넘김)
+  RIMP.lastChars=RIMP.newChars||[];closeRoughImport();switchScene(SCENES.length-1);
+  toast(`러프에서 ${cuts.length}컷짜리 새 씬을 만들었어요 · 콘티에서 컷마다 러프 그림과 함께 프롬프트가 나와요`,3200);
+  if(typeof showView==='function')showView('layout')}
+function rimpRender(){const el=rimpEl();const P=RIMP.pages,C=RIMP.cuts;
+  const opt=(arr,v)=>['',...arr].map(x=>`<option value="${esc(x)}"${x===(v||'')?' selected':''}>${x||'—'}</option>`).join('');
+  el.innerHTML=`<div class="rimp-in"><header class="rimp-h"><div><h2>러프 원고 불러오기</h2><p>컷 그림과 연출 메모가 같이 그려진 러프(세로로 긴 그림)를 넣으면 컷 나눔·샷·앵글·대사·메모·그라데이션을 읽어 새 씬으로 만들어요. 콘티에서는 컷마다 러프 그림을 구도 참고로 붙인 프롬프트가 나와요.</p></div><button type="button" class="btn rimp-close" data-r="close" aria-label="닫기">닫기</button></header>
+    <div class="rimp-body"><div class="rimp-pages">
+      <label class="rimp-drop drop" tabindex="0"><input type="file" accept="image/*" multiple hidden data-r="file"><b>+</b> 러프 그림 넣기<small>여러 장이면 파일 이름 순서대로 · 끌어다 놓아도 돼요</small></label>
+      ${P.map((pg,pi)=>`<figure class="rimp-page"><figcaption>${pi+1}장 · ${esc(pg.name)} <button type="button" class="link" data-r="delpage" data-i="${pi}">빼기</button></figcaption><div class="rimp-pv" style="aspect-ratio:${pg.seg.w}/${pg.seg.h}"><img src="${pg.src}" alt="">${pg.seg.blocks.map(b=>`<i class="rimp-b ${b.kind}" style="top:${b.y0/pg.seg.h*100}%;height:${(b.y1-b.y0)/pg.seg.h*100}%;left:${b.x0/pg.seg.w*100}%;width:${(b.x1-b.x0)/pg.seg.w*100}%" title="p${pi+1}-${b.id} ${b.kind==='panel'?'그림 컷':b.kind==='text'?'글(메모)':'회색 면'}"><em>p${pi+1}-${b.id}</em></i>`).join('')}</div></figure>`).join('')}
+      ${P.length?`<p class="hint">파랑 = 그림 컷 · 주황 = 글(연출 메모) · 보라 = 회색 면. 덩어리는 그림만 보고 나눈 것이라 분석 때 Claude가 메모와 함께 다시 판단해요.</p>`:''}
+    </div><div class="rimp-cuts">
+      <div class="rimp-act"><button type="button" class="tpill${RIMP.busy?' busy':''}" data-r="analyze"${!P.length||RIMP.busy?' disabled':''}>${RIMP.busy?'<i class="spin" aria-hidden="true"></i>분석 중…':'Claude로 분석'}</button><button type="button" class="btn" data-r="fallback"${!P.length||RIMP.busy?' disabled':''}>그림만으로 컷 나누기</button><span class="rimp-msg" aria-live="polite">${esc(RIMP.msg)}</span></div>
+      ${C?`<ol class="rimp-list">${C.map((c,k)=>{const src=c.kind==='caption'?'':rimpCrop(c);return `<li class="rimp-cut" data-k="${k}">
+        <div class="rimp-thumb">${src?`<img src="${src}" alt="">`:`<span>${c.kind==='caption'?'식자만':'그림 없음'}</span>`}<small>${k+1}</small></div>
+        <div class="rimp-f">${c.kind==='caption'?`<label>식자 <input data-f="caption" value="${esc(c.caption)}"></label>`:`
+          <div class="rimp-row"><label>샷 <select data-f="shot">${opt(RIMP_SHOTS,c.shot)}</select></label><label>앵글 <select data-f="angle">${opt(RIMP_ANGS,c.angle)}</select></label><label>인물 <input data-f="who" value="${esc((c.who||[]).join(', '))}" placeholder="이름, 이름"></label></div>
+          <label>동작 <input data-f="action" value="${esc(c.action)}" placeholder="이 컷에서 하는 일"></label>
+          <label>대사 <textarea data-f="dialogs" rows="${Math.max(1,(c.dialogs||[]).length)}" placeholder="이름: 대사 (한 줄에 하나)">${esc((c.dialogs||[]).map(d=>`${d.who?d.who+': ':''}${d.text}`).join('\n'))}</textarea></label>
+          <div class="rimp-row"><label>효과음 <input data-f="sfx" value="${esc((c.sfx||[]).join(', '))}"></label><label>식자 <input data-f="caption" value="${esc(c.caption)}"></label></div>
+          <div class="rimp-row"><label>배경 <select data-f="background">${opt(['있음','생략','효과','어둠'],c.background).replace('<option value="">—</option>','')}</select></label><label>칸 <select data-f="frame">${opt(['네모','사선','테두리 없음'],c.frame).replace('<option value="">—</option>','')}</select></label><label>그라데이션 <select data-f="gradient">${opt(['아래로','위로','양쪽'],c.gradient)}</select></label><label class="rimp-ck"><input type="checkbox" data-f="emphasis"${c.emphasis?' checked':''}> 강조</label></div>
+          <label>메모 <input data-f="note" value="${esc(c.note)}" placeholder="러프에 적힌 연출 메모"></label>`}
+          <div class="rimp-row rimp-ops"><button type="button" class="link" data-r="up" data-k="${k}">위로</button><button type="button" class="link" data-r="del" data-k="${k}">빼기</button><code>${esc(rimpScript(c,C[k+1]).split('\n')[(c.caption&&c.kind!=='caption')?1:0]||'')}</code></div></div></li>`}).join('')}</ol>
+      <div class="rimp-foot"><span>${C.length}컷</span><button type="button" class="tpill" data-r="make"${C.length?'':' disabled'}>새 씬으로 만들기</button></div>`:P.length?'<p class="empty">「Claude로 분석」을 누르면 컷마다 샷·앵글·인물·동작·대사·메모를 읽어요. 키가 없으면 「그림만으로 컷 나누기」로 컷만 나눌 수 있어요.</p>':'<p class="empty">왼쪽에 러프 그림을 넣어 주세요.</p>'}
+    </div></div></div>`}
+function rimpClick(e){const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r,k=+b.dataset.k;
+  if(r==='close')closeRoughImport();else if(r==='analyze')rimpAnalyze();else if(r==='fallback')rimpFallback();else if(r==='make')rimpMake();
+  else if(r==='delpage'){RIMP.pages.splice(+b.dataset.i,1);RIMP.cuts=null;rimpRender()}
+  else if(r==='del'){RIMP.cuts.splice(k,1);rimpRender()}else if(r==='up'&&k>0){const c=RIMP.cuts;[c[k-1],c[k]]=[c[k],c[k-1]];rimpRender()}}
+function rimpSet(t){const li=t.closest('.rimp-cut'),f=t.dataset.f;if(!li||!f)return;const c=RIMP.cuts[+li.dataset.k];
+  if(f==='who'||f==='sfx')c[f]=t.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+  else if(f==='dialogs')c.dialogs=t.value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=/^([^:：]{1,12})[:：]\s*(.*)$/.exec(l);return m?{who:m[1].trim(),text:m[2]}:{who:'',text:l}});
+  else if(f==='emphasis')c.emphasis=t.checked;else c[f]=t.value;
+  const code=li.querySelector('code');if(code)code.textContent=rimpScript(c,RIMP.cuts[+li.dataset.k+1]).split('\n')[(c.caption&&c.kind!=='caption')?1:0]||''}
+function rimpChange(e){if(e.target.matches('[data-r="file"]')){rimpAdd(e.target.files);e.target.value='';return}rimpSet(e.target)}
+function rimpInput(e){if(e.target.matches('input[data-f],textarea[data-f]'))rimpSet(e.target)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-act="roughimp"]'))openRoughImport()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#rimp')?.hidden&&!document.querySelector('dialog[open]'))closeRoughImport()});
+if(/[?&]import\b/.test(location.search))setTimeout(openRoughImport,800);
