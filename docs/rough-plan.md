@@ -1467,3 +1467,37 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 브라우저 회귀 테스트 「콘티 그림 작업 탭 …」 추가(가짜 NovelAI 응답으로 img2img 요청 모양·SD 변환·복사 형식·컷 그림 반영 확인)
 - 실제 NovelAI API와 WebUI로는 돌려 보지 못함
 - 남은 것(§163 2·3단계): Claude가 스케치를 보고 자세 태그 채우기, WebUI API 바로 연결, SD 기본 프롬프트를 회차 백업에 넣기
+
+## 165. 그림 작업 탭 — SD 마감 프리셋(경우의 수) · 은휘 작업 가이드 · 화면 정리(2026-12-02)
+작가 요청: 은휘 SD 작업 가이드의 경우의 수를 SD 마감 프리셋으로 넣기, 가이드 페이지에 있던 기능 넣기, 화면은 다른 콘티 화면처럼 잘 보이게, 덜 중요한 건 접기
+
+### SD 마감 프리셋 ①~⑩ (컷마다)
+- 컷용: ① 얼굴 클로즈업(txt2img · ControlNet 0.5 / 0~0.4 · Hires) · ② 단순 상반신(txt2img · 0.55 / 0~0.45) · ③ 반신~전신·소품(img2img 0.6 · 0.8 / 0~0.6 · ADetailer 0.4) · ⑧ 손 클로즈업(img2img 0.6 · 0.85 / 0~0.6) · ⑨ 정물·배경(img2img 0.35 · 0.85 / 0~0.8)
+- 후보정: ④ 얼굴만 다시 그리기(인페인트 0.5 · blur 12 · padding 96 · 768 · ControlNet 0.5 / 0~0.4) · ⑤ 눈(0.3 · blur 4 · padding 48 · 768) · ⑥ 입(Inpaint sketch 0.35 · padding 96 · 512) · ⑦ 목 이음새(0.3 · blur 8 · padding 96) · ⑩ 합성 마무리(img2img 0.2)
+- 번호는 앞서 만든 WebUI Config Presets 파일(①~⑦)과 같게, 손·정물·합성은 가이드 6·8장에서 ⑧~⑩으로 더함
+- 추천 규칙: 인물 없음 → ⑨, 디테일 + 손 동작 → ⑧, 클로즈업 → ①, 중경·효과 배경 + 소품·손 동작 → ③(없으면 ②), 나머지 → ③. 칩으로 바꾸면 `pageEdits[컷].sdp`에 저장, 「추천으로」로 되돌림
+- ADetailer: ③에서도 손이 얼굴에 닿는 동작(턱 괴기·쉿·입 가리기)·뒷모습·옆모습이면 끔, 인물 여럿인 ①②는 「얼굴이 작으면 켜기」 안내
+
+### 복사
+- 「설정 통째로 복사」 = 포지티브 + `Negative prompt:` + 세팅 줄(PNG Info 꼴: Steps · Sampler · Schedule type · CFG · Size · 디노이즈 · Hires · 인페인트 값 · `ControlNet 0: "Module…Weight…Guidance Start/End…"` · ADetailer 값과 프롬프트). WebUI 프롬프트 칸에 붙여 넣고 ↙를 누르면 칸에 채워지는 방식
+- 체크포인트·VAE는 세팅 줄에 넣지 않음(모델을 다시 불러와서) — 눈으로 확인하라고 안내
+- 「프롬프트만」 = 포지티브 + 네거티브. 키보드 C = 지금 컷 설정 통째로 복사
+- 컷 카드에 직접 할 일 목록(어느 탭 · 어느 그림을 어디에 · 💥 선화 확인 · 크기 · ADetailer 끄기 · 결과는 ③에 Ctrl+V)
+
+### 프롬프트
+- SD 공통 세팅(접는 칸, 브라우저 저장 `rough-sd-com`): Checkpoint · VAE · Sampler · Schedule · Steps · CFG · Hires · ControlNet 전처리기·모델 · ADetailer 모델·confidence · LoRA · 공통 네거티브 · ADetailer 네거티브 · 그림체 꼬리. 기본값은 은휘 가이드(사내 공통값은 「작성자 기억 기준 · 팀 확인 후 확정 필요」 그대로 표시), 「기본값으로」
+- LoRA는 프롬프트에 없을 때만 붙임. 캐릭터 네거티브가 비면 공통 네거티브를 씀
+- 네거티브에서 빼는 것: 포지티브에 있는 태그, 다른 이름으로 부딪히는 태그(headwear ↔ maid headdress, flower ↔ rose, blush ↔ embarrassed …)
+- ④: white background · simple background를 컷 장소 태그로 바꿈(장소가 없으면 안내), 남자 인물이면 네거티브 앞에 beard · facial hair · stubble, scenery · gradient/black/dark background 뺌, 컷 소품을 (소품:1.3)
+- ⑤⑥⑦: 눈 = face + 인물 눈 태그 + thin eyelashes · natural eyes, 입 = face + 컷 표정의 입 태그(close-up · mouth 안 씀), 목 = neck · collarbone · 피부 태그 · smooth skin. 네거티브는 ADetailer 네거티브
+- ADetailer 프롬프트는 늘 채움: 성별 · face · 구도(head tilt · from side · looking up …) · 인물 머리·눈 태그 · 컷 표정 · 그림체 꼬리. 네거티브에 컷 소품 (소품:1.4) — 얼굴 위에 소품이 그려지지 않게
+- 인물 없는 컷은 자세·표정·시선·인물 화면 태그를 넣지 않음, 시선 태그가 이미 있으면 looking at viewer 안 붙임
+
+### 화면
+- 프롬프트 탭과 같은 머리(제목 · 한 줄 상태 · 진행 막대 · 컷 번호 이동 · 안 끝난 컷만 · 단축키)
+- 접는 칸 셋: SD 공통 세팅 · 캐릭터 SD 기본 프롬프트(아무도 안 채웠으면 펼침) · SD 마감 가이드(방식 A·B, 경우의 수 표, ADetailer·Detail Daemon 기준, X/Y/Z 비교표, 자주 하는 실수)
+- 컷 카드: 그림 칸 셋(휴대폰은 옆으로 넘김) → SD 마감 상자(추천 · 프리셋 칩 · 큰 숫자 칸 · 할 일 · 프롬프트 보기·수정(접음) · 결과 보고 조절하기(접음))
+
+### 확인
+- 브라우저 회귀 테스트에 추천·설정 줄·③ 선택·④ 값 검사를 더함
+- 실제 WebUI에서 ↙로 ControlNet·ADetailer 칸까지 채워지는지는 확인하지 못함(확장 버전에 따라 세팅 줄을 못 읽는 칸이 있을 수 있음). NovelAI 실제 호출도 아직

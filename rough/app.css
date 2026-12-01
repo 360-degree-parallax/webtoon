@@ -1547,18 +1547,59 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .ct-tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--line2)}
 #conti .ct-tabs button{border:0;background:transparent;padding:8px 14px;font:600 14px var(--font);color:var(--t3);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
 #conti .ct-tabs button[aria-selected="true"]{color:var(--t1);border-bottom-color:var(--accent-ink,#333)}
-/* 그림 작업 카드 */
-#conti .dcard .dw-imgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
-#conti .dw-slot{display:flex;flex-direction:column;gap:6px;min-width:0}
-#conti .dw-drop{display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--line2);border-radius:10px;overflow:hidden;cursor:pointer;background:var(--surface);max-height:380px}
-#conti .dw-drop.has{border-style:solid}#conti .dw-drop img{width:100%;height:100%;object-fit:contain;background:#fff}
-#conti .dw-drop.over{outline:2px solid var(--blue,#2d71f7)}
-#conti .dw-cap{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--t2)}#conti .dw-cap small{color:var(--t3);font-size:11.5px}
-#conti .dw-cap .tpill{height:30px;font-size:12.5px;padding:0 10px;white-space:nowrap}
-#conti .dw-dlg{display:block;font-size:12.5px;color:var(--t3);margin:2px 0}
-#conti .dw-set{font-size:12px;color:var(--t2);line-height:1.6;margin:8px 0 0}
-#conti .dw-base{display:grid;grid-template-columns:90px minmax(0,1fr);gap:6px 10px;margin:8px 0}
-#conti .dw-base b{grid-row:span 2;font-size:14px;padding-top:6px}
-#conti .dw-base textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--t1);font:12.5px/1.5 ui-monospace,monospace;resize:vertical}
+/* 그림 작업 카드 — 프롬프트 탭과 같은 토스 톤(회색 바탕 · 흰 카드 · 연파랑 알약) */
+#conti .dcard .dw-imgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
+#conti .dw-slot{display:flex;flex-direction:column;gap:8px;min-width:0}
+#conti .dw-drop.drop{width:100%;height:auto;max-height:420px;display:flex;align-items:center;justify-content:center;border:0;border-radius:16px;overflow:hidden;cursor:pointer;background:var(--tg1);box-shadow:none}
+#conti .dw-drop.drop:hover,#conti .dw-drop.drop.over{background:var(--tg2)}#conti .dw-drop.has{background:#fff}
+#conti .dw-drop img{width:100%;height:100%;object-fit:contain;background:#fff}
+#conti .dw-drop.over{outline:2px solid var(--tb)}
+#conti .dw-cap{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;color:var(--tg7)}#conti .dw-cap>b{font-weight:600;color:var(--tg9)}#conti .dw-cap small{color:var(--tg5);font-size:12.5px}
+#conti .dw-cap .tpill{height:32px;font-size:13.5px;padding:0 12px;white-space:nowrap}
+#conti .dw-dlg{display:block;font-size:14px;color:var(--tg5);margin:4px 0 0}#conti .dw-dlg small{font-size:12.5px}
 #conti .dw-bulk{cursor:pointer}
-@media(max-width:640px){#conti .dcard .dw-imgs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#conti .dw-cap .tpill{height:28px;font-size:12px;padding:0 8px}#conti .dw-base{grid-template-columns:1fr}#conti .dw-base b{grid-row:auto}}
+#conti .dw-panels{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+#conti .dw-det{border-radius:16px;background:var(--tcard)}
+#conti .dw-det>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:16px 20px;cursor:pointer;list-style:none;font-size:15px;color:var(--tg9)}
+#conti .dw-det>summary::-webkit-details-marker{display:none}
+#conti .dw-det>summary::after{content:'';margin-left:auto;align-self:center;width:7px;height:7px;border-right:2px solid var(--tg5);border-bottom:2px solid var(--tg5);transform:rotate(45deg);transition:transform .15s}
+#conti .dw-det[open]>summary::after{transform:rotate(-135deg)}
+#conti .dw-det>summary b{font-weight:700}#conti .dw-det>summary span{font-size:13.5px;color:var(--tg5)}
+#conti .dw-detb{padding:0 20px 18px}
+#conti .dw-note{font-size:13.5px;color:var(--tg7);line-height:1.6;margin:0 0 12px}#conti .dw-note code{background:var(--tg1);padding:1px 6px;border-radius:6px}
+#conti .dw-com{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:0 0 12px}
+#conti .dw-com label,#conti .dw-comt{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--tg5);font-weight:600}
+#conti .dw-comt{margin:0 0 10px}#conti .dw-comt small{font-weight:400}
+#conti .dw-com input,#conti .dw-comt textarea,#conti .dw-base textarea{width:100%;box-sizing:border-box;padding:9px 12px;border:0;border-radius:10px;background:var(--tg1);color:var(--tg9);font:13.5px/1.5 var(--font)}
+#conti .dw-comt textarea,#conti .dw-base textarea{font:13px/1.55 ui-monospace,monospace;resize:vertical}
+#conti .dw-com input:focus,#conti .dw-comt textarea:focus,#conti .dw-base textarea:focus{outline:2px solid var(--tb);outline-offset:0}
+#conti .dw-base{display:grid;grid-template-columns:90px minmax(0,1fr);gap:6px 12px;margin:10px 0}
+#conti .dw-base b{grid-row:span 2;font-size:15px;padding-top:8px;color:var(--tg9)}
+#conti .dw-guide h5{font-size:14px;color:var(--tg9);margin:16px 0 6px}#conti .dw-guide h5:first-child{margin-top:0}
+#conti .dw-guide ul,#conti .dw-tip{margin:0;padding-left:18px;font-size:14px;line-height:1.7;color:var(--tg7)}
+#conti .dw-tblw{overflow-x:auto}
+#conti .dw-tbl{border-collapse:collapse;width:100%;font-size:13.5px;color:var(--tg7)}#conti .dw-tbl th{text-align:left;font-weight:600;color:var(--tg5);font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--tg2);white-space:nowrap}
+#conti .dw-tbl td{padding:7px 10px;border-bottom:1px solid var(--tg2);white-space:nowrap}#conti .dw-tbl td b{color:var(--tg9);font-weight:600}
+/* SD 마감 */
+#conti .dw-fin{border-radius:16px;background:var(--tg05);padding:20px}
+#conti .dw-fh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin:0 0 14px}
+#conti .dw-fh h4{margin:0;font-size:17px;font-weight:700;color:var(--tg9)}#conti .dw-pn{margin-left:6px;color:var(--tb)}
+#conti .dw-fh p{margin:4px 0 0;font-size:14px;color:var(--tg7)}
+#conti .dw-copy{display:flex;gap:8px}#conti .dw-copy .tpill{height:38px;white-space:nowrap}
+#conti .dw-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+#conti .dw-chips.post>span{font-size:12.5px;font-weight:600;color:var(--tg5);margin-right:2px}
+#conti .dw-chip{height:34px;padding:0 12px;border:0;border-radius:17px;background:var(--tcard);color:var(--tg7);font:600 13.5px var(--font);cursor:pointer;white-space:nowrap}
+#conti .dw-chips.post .dw-chip{height:30px;font-size:12.5px;padding:0 10px}
+#conti .dw-chip small{font-size:11px;font-weight:700;color:var(--tb);margin-left:2px}
+#conti .dw-chip[aria-pressed="true"]{background:var(--tb);color:var(--tbt)}#conti .dw-chip[aria-pressed="true"] small{color:var(--tbt);opacity:.85}
+#conti .dw-spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:14px 0 10px}
+#conti .dw-spec>div{background:var(--tcard);border-radius:12px;padding:10px 12px}
+#conti .dw-spec dt{font-size:12px;font-weight:600;color:var(--tg5);margin:0 0 2px}
+#conti .dw-spec dd{margin:0;font-size:17px;font-weight:700;color:var(--tg9);font-variant-numeric:tabular-nums}#conti .dw-spec dd small{font-size:13px;font-weight:500;color:var(--tg7)}
+#conti .dw-why{font-size:13.5px;line-height:1.6;color:var(--tg7);margin:0 0 10px}
+#conti .dw-todo{margin:0 0 12px;padding-left:22px;font-size:14.5px;line-height:1.75;color:var(--tg9)}#conti .dw-todo b{font-weight:700}
+#conti .dw-fin .dw-det{background:var(--tcard);margin:8px 0 0}#conti .dw-fin .dw-det>summary{padding:12px 16px;font-size:14px}#conti .dw-fin .dw-detb{padding:0 16px 14px}
+#conti .dw-fin .nf{background:var(--tg05)}
+@media(max-width:640px){#conti .dcard .dw-imgs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:68%;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}#conti .dcard .dw-imgs::-webkit-scrollbar{display:none}#conti .dw-slot{scroll-snap-align:start}
+  #conti .dw-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}#conti .dw-chips::-webkit-scrollbar{display:none}#conti .dw-chips>*{flex-shrink:0}#conti .dw-cap{font-size:12.5px}#conti .dw-cap .tpill{height:30px;font-size:12px;padding:0 8px}#conti .dw-base{grid-template-columns:1fr}#conti .dw-base b{grid-row:auto}
+  #conti .dw-fin{padding:16px 14px}#conti .dw-copy{width:100%}#conti .dw-copy .tpill{flex:1}#conti .dw-spec{grid-template-columns:repeat(3,minmax(0,1fr))}#conti .dw-spec dd{font-size:15px}#conti .dw-det>summary{padding:14px 16px}#conti .dw-detb{padding:0 16px 16px}}

@@ -204,10 +204,21 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   await p.fill('#conti [data-sdbase="준"][data-f="pos"]', '<lora:x:0.6> 1girl, solo, brown hair, tall, long legs, standing, relaxed posture, looking at viewer, light smile, white background, simple background,\nBREAK\nmaid, black dress, barefoot, visible ankles');
   await p.fill('#conti [data-sdbase="준"][data-f="neg"]', 'lowres, cropped, (head out of frame:1.3), sitting');
   await p.waitForTimeout(900);
+  assert(await ev(() => document.querySelector('#conti [data-dwdet="base"]').open), '기본 프롬프트를 쓰는 중에 접히지 않음');
   const sd = await ev(() => sdBuild(naiCuts()[0]));
   assert(sd.pos.startsWith('<lora:x:0.6> 1girl') && /\(sitting:1\.2\)/.test(sd.pos) && /cowboy shot/.test(sd.pos) && !/\bstanding\b|relaxed posture|long legs|\btall\b/.test(sd.pos) && /BREAK\nmaid, black dress/.test(sd.pos) && !/barefoot|visible ankles/.test(sd.pos), 'SD 포지티브: 자세 자리만 바꿈 → ' + sd.pos);
   assert(!/\bcropped\b/.test(sd.neg) && /\bstanding\b/.test(sd.neg) && !/\bsitting\b/.test(sd.neg) && /speech bubble/.test(sd.neg) && /head out of frame/.test(sd.neg), 'SD 네거티브: cropped 빼고 standing·글자 막기 → ' + sd.neg);
   assert(await ev(() => /\nNegative prompt: /.test(sdCopy(naiCuts()[0])) && !/누구/.test(sdCopy(naiCuts()[0]))), 'WebUI용 복사 형식 · 대사는 안 들어감');
+  // SD 마감 프리셋(경우의 수): 추천 → 설정 통째로(PNG Info 꼴) → 다른 프리셋 고르기
+  const pre = await ev(() => { const L = naiCuts(); return { a0: sdAuto(L[0]).id, a1: sdAuto(L[1]).id, info: sdInfo(L[0], sdpOf(L[0])), chips: document.querySelectorAll('#conti .dcard[data-ct="0"] [data-dwsdp]').length }; });
+  assert(pre.a0 === 'upper' && pre.a1 === 'still' && pre.chips === 10, `프리셋 추천: 중경 단순 → ② · 인물 없음 → ⑨ (${pre.a0}, ${pre.a1})`);
+  assert(/\nNegative prompt: .+\nSteps: 28, Sampler: Euler a, Schedule type: SGM Uniform, CFG scale: 5\.5, Size: \d+x\d+, Denoising strength: 0\.3, Hires upscale: 1\.2, Hires upscaler: R-ESRGAN 4x\+ Anime6B, ControlNet 0: "Module: lineart_anime, Model: cwd_controllnet_v2, Weight: 0\.55, .*Guidance End: 0\.45/.test(pre.info) && /<lora:checkpoint-e22_s286:0\.6>/.test(pre.info) && !/ADetailer model/.test(pre.info), '② 설정 통째로: txt2img·Hires·ControlNet 0.55/0~0.45·LoRA·ADetailer 끔');
+  await p.click('#conti .dcard[data-ct="0"] [data-dwsdp="0"][data-v="body"]'); await p.waitForTimeout(200);
+  const b3 = await ev(() => { const x = naiCuts()[0]; return { id: sdpOf(x).id, info: sdInfo(x, sdpOf(x)), pressed: document.querySelector('#conti [data-dwsdp="0"][data-v="body"]').getAttribute('aria-pressed') }; });
+  assert(b3.id === 'body' && b3.pressed === 'true' && /Denoising strength: 0\.6,/.test(b3.info) && !/Hires/.test(b3.info) && /Weight: 0\.8,.*Guidance End: 0\.6/.test(b3.info) && /ADetailer model: face_yolov8n\.pt, ADetailer prompt: "1girl, face, .*brown hair/.test(b3.info) && /ADetailer denoising strength: 0\.4/.test(b3.info), '③ 고르면 img2img 0.6 · ControlNet 0.8 · ADetailer 켬(얼굴 태그)');
+  const inp = await ev(() => sdInfo(naiCuts()[0], SDP_BY.faceinp));
+  assert(/Size: 768x768, Denoising strength: 0\.5, Mask blur: 12, Inpaint area: Only masked, Masked area padding: 96, Masked content: original/.test(inp), '④ 얼굴 인페인트 값');
+  await p.click('#conti [data-dwsdp="0"][data-v=""]').catch(() => {}); await ev(() => { setSdp(0, ''); renderConti(); });
   await p.click('#conti [data-dwdraft="0"]');
   await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)], null, { timeout: 8000 });
   const q = sent[0];
