@@ -194,7 +194,9 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   await p.route('https://image.novelai.net/**', route => { const r = route.request(); const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); sent.push(JSON.parse(r.postData())); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); });
   assert(await ev(() => { const r = document.getElementById('wreset'), d = document.getElementById('gDb'); return r && r.textContent.trim() === '전체 초기화' && r.nextElementSibling === d; }), '전체 초기화가 DB 왼쪽');
-  await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}\n@준 "누구?"', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; compute(false); NAIKEY = 'pst-test'; showView('layout'); });
+  await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
+    "export async function refineNai(k,pl){window._dcalls=(window._dcalls||0)+1;window._dpl=pl;return {cuts:pl.cuts.map(c=>({n:c.n,base:'AI draft base, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
+  await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}\n@준 "누구?"', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; showView('layout'); });
   await p.click('#conti [data-cttab="draw"]'); await p.waitForSelector('#conti .dcard');
   assert(await ev(() => CT_TAB === 'draw' && localStorage.getItem('rough-ct-tab') === 'draw' && document.querySelectorAll('#conti .dcard').length === 2), '그림 작업 탭 · 기억');
   assert(await ev(() => !!document.querySelector('#conti [data-dwdraft="0"]').disabled), '스케치 없으면 초안 버튼 꺼짐');
@@ -222,7 +224,13 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   await p.click('#conti [data-dwdraft="0"]');
   await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)], null, { timeout: 8000 });
   const q = sent[0];
+  const inf = await ev(() => ({ calls: window._dcalls, gens: window._dpl.cuts.map(c => c.gen), st: drawAiState().why, sd1: sdBuild(naiCuts()[1]).pos }));
+  assert(inf.calls === 1 && inf.gens.every(g => g === 'nai') && inf.st === 'ok' && /AI draft base, 2/.test(inf.sd1), 'NovelAI 초안 전에 Claude 추론 한 번(모든 컷 NovelAI 방식) → SD는 그 결과를 가공만 ' + JSON.stringify(inf).slice(0, 200));
+  assert(/AI draft base, 1/.test(q.input), 'NovelAI 초안 프롬프트 = Claude 추론 결과');
   assert(q.action === 'img2img' && q.parameters.image.length > 50 && Math.abs(q.parameters.strength - 0.7) < 1e-9 && q.parameters.width % 64 === 0 && !/negative space/.test(q.input), 'NovelAI 초안 = 스케치 img2img(세기 0.7, 말풍선 자리 없음)');
+  await ev(async () => { await drawAttach(new File([await (await fetch(IMG.rough[roughId(SCENES[SCUR].id, 0)].src)).blob()], 's2.png', { type: 'image/png' }), '1|sketch'); });
+  await p.click('#conti [data-dwdraft="1"]'); await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 1)], null, { timeout: 8000 });
+  assert(await ev(() => window._dcalls === 1), '두 번째 초안은 추론 없이(이미 추론한 결과를 씀)');
   await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
   await p.click('#conti [data-cttab="prompt"]'); await p.waitForTimeout(300);
   assert(await ev(() => CT_TAB === 'prompt' && !!document.querySelector('#conti .ccard:not(.dcard)')), '프롬프트 탭으로 돌아옴');

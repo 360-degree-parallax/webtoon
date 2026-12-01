@@ -1580,6 +1580,8 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-tblw{overflow-x:auto}
 #conti .dw-tbl{border-collapse:collapse;width:100%;font-size:13.5px;color:var(--tg7)}#conti .dw-tbl th{text-align:left;font-weight:600;color:var(--tg5);font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--tg2);white-space:nowrap}
 #conti .dw-tbl td{padding:7px 10px;border-bottom:1px solid var(--tg2);white-space:nowrap}#conti .dw-tbl td b{color:var(--tg9);font-weight:600}
+#conti .dw-ai{font-size:14px;color:var(--tg7);margin:10px 0 0;line-height:1.6}#conti .dw-ai.ok b{color:var(--tb)}
+#conti .dcard>.dw-det{background:var(--tg05);margin:0 0 12px}#conti .dcard>.dw-det>summary{padding:12px 16px;font-size:14px}#conti .dcard>.dw-det .dw-detb{padding:0 16px 14px}#conti .dcard>.dw-det .nf{background:var(--tcard)}
 /* SD 마감 */
 #conti .dw-fin{border-radius:16px;background:var(--tg05);padding:20px}
 #conti .dw-fh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin:0 0 14px}
