@@ -1554,6 +1554,10 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-drop.drop:hover,#conti .dw-drop.drop.over{background:var(--tg2)}#conti .dw-drop.has{background:#fff}
 #conti .dw-drop img{width:100%;height:100%;object-fit:contain;background:#fff}
 #conti .dw-drop.over{outline:2px solid var(--tb)}
+#conti .dw-drop.drop.dw-next{background:var(--tb50);box-shadow:inset 0 0 0 1.5px var(--tb);background-clip:padding-box}#conti .dw-drop.drop.dw-next:hover{filter:brightness(.98)}
+#conti .dw-ask{color:var(--tb);padding:0 10px}#conti .dw-ask b{color:var(--tb)}#conti .dw-ask small{color:var(--tb);opacity:.75}
+#conti .dw-nx{font-size:11.5px;font-weight:700;color:var(--tb);background:var(--tb50);border-radius:6px;padding:2px 7px}
+#conti .dw-cap .tpill.dw-go{background:var(--tb);color:var(--tbt)}#conti .tpill.dw-go .ct-cost{background:rgba(255,255,255,.22);color:var(--tbt)}
 #conti .dw-cap{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;color:var(--tg7)}#conti .dw-cap>b{font-weight:600;color:var(--tg9)}#conti .dw-cap small{color:var(--tg5);font-size:12.5px}
 #conti .dw-cap .tpill{height:32px;font-size:13.5px;padding:0 12px;white-space:nowrap}
 #conti .dw-dlg{display:block;font-size:14px;color:var(--tg5);margin:4px 0 0}#conti .dw-dlg small{font-size:12.5px}
