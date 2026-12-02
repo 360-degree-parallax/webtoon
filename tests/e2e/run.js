@@ -217,11 +217,15 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
   await ev(async () => { const c = document.createElement('canvas'); c.width = 60; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 60, 80); g.strokeRect(10, 10, 40, 60); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 's.png', { type: 'image/png' }), '0|sketch'); });
   await p.waitForTimeout(700);
   assert(sent.length === 0 && await ev(() => !IMG.draft[draftId(SCENES[SCUR].id, 0)] && !window._dcalls && document.querySelector('#conti .dcard[data-ct="0"] .dw-fin').classList.contains('dw-next') && refMode(0) === 'sketch'), '스케치를 넣으면 NovelAI·Claude 없이 다음 단계는 SD 마감');
-  // 캐릭터 SD 기본 프롬프트: 서 있는 기본 → 앉은 컷으로 바꿔 끼움
+  // 캐릭터 SD 기본 프롬프트: 서 있는 기본 → 앉은 컷으로 바꿔 끼움 · §197 「정보」 탭(인페인트 뒤)으로 옮김 — 그림 작업 탭에는 없음
+  assert(await ev(() => !document.querySelector('#conti [data-dwdet="base"],#conti [data-dwdet="guide"],#conti [data-dwdet="dict"]') && !!document.querySelector('#conti [data-dwdet="com"]') && [...document.querySelectorAll('#conti [data-cttab]')].map(b => b.dataset.cttab).join() === 'prompt,draw,inpaint,info'), '그림 작업 탭에는 공통 설정만 · 탭 끝에 「정보」');
+  await p.click('#conti [data-cttab="info"]'); await p.waitForTimeout(200);
+  assert(await ev(() => CT_TAB === 'info' && !!document.querySelector('#conti .dw-info [data-dwdet="base"]') && !!document.querySelector('#conti .dw-info [data-dwdet="guide"]') && !!document.querySelector('#conti .dw-info [data-dwdet="dict"]')), '정보 탭: 캐릭터 SD 기본 프롬프트 · SD 마감 가이드 · SD 사전');
   await p.fill('#conti [data-sdbase="준"][data-f="pos"]', '<lora:x:0.6> 1girl, solo, brown hair, tall, long legs, standing, relaxed posture, looking at viewer, light smile, white background, simple background,\nBREAK\nmaid, black dress, barefoot, visible ankles');
   await p.fill('#conti [data-sdbase="준"][data-f="neg"]', 'lowres, cropped, (head out of frame:1.3), sitting');
   await p.waitForTimeout(900);
   assert(await ev(() => document.querySelector('#conti [data-dwdet="base"]').open), '기본 프롬프트를 쓰는 중에 접히지 않음');
+  await ev(() => { CT_TAB = 'draw'; renderConti(); });
   const sd = await ev(() => sdBuild(naiCuts()[0]));
   assert(sd.pos.startsWith('<lora:x:0.6> 1girl') && /\(sitting:1\.2\)/.test(sd.pos) && /cowboy shot/.test(sd.pos) && !/\bstanding\b|relaxed posture|long legs|\btall\b/.test(sd.pos) && /BREAK\nmaid, black dress/.test(sd.pos) && !/barefoot|visible ankles/.test(sd.pos), 'SD 포지티브: 자세 자리만 바꿈 → ' + sd.pos);
   assert(!/\bcropped\b/.test(sd.neg) && /\bstanding\b/.test(sd.neg) && !/\bsitting\b/.test(sd.neg) && /speech bubble/.test(sd.neg) && /head out of frame/.test(sd.neg), 'SD 네거티브: cropped 빼고 standing·글자 막기 → ' + sd.neg);
@@ -316,11 +320,12 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
   assert(await ev(() => { SD_PROG.set(0, { p: 0, st: 'queue', t0: Date.now() - 65000 }); SD_JOB.set(0, { tid: 'task(x)', ac: new AbortController() }); renderConti(); const e = document.querySelector('#conti [data-sdprog="0"]'), t = e?.textContent || ''; const r = /대기 중/.test(t) && /1분 5초/.test(t) && !!e.querySelector('.dw-indet') && !!e.querySelector('[data-sdcancel="0"]'); SD_PROG.set(0, { p: 0.99, st: 'fin', t0: Date.now() }); renderConti(); const f = /마무리 중/.test(document.querySelector('#conti [data-sdprog="0"]')?.textContent || ''); SD_PROG.delete(0); SD_JOB.delete(0); renderConti(); return r && f; }), 'SD 진행바: 대기 중 · 걸린 시간 · 멈추기 · 마무리 중(§187)');
   await ev(() => { setSdp(0, ''); SDCOM.api = ''; saveSdCom(); SD_CONN.state = ''; SD_CONN.msg = ''; });
   // SD 작업 DB(sd-db.js): 은휘 블록(영역별 고정 · 가공 없음) · 표정 블록 · 쓰지 말 태그 · 톤 · 정물 · 사전
-  await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 턱을 괸다. {중경}', '@준 "들어와."\n@준이 웃는다. {클로즈업} {감정 기쁨}', '탁자 위의 찻잔. {디테일}'); compute(false); DW_OPEN.add('base'); renderConti(); });
+  await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 턱을 괸다. {중경}', '@준 "들어와."\n@준이 웃는다. {클로즈업} {감정 기쁨}', '탁자 위의 찻잔. {디테일}'); compute(false); DW_OPEN.add('base'); CT_TAB = 'info'; renderConti(); });
   await p.waitForTimeout(200); await ev(() => { window._cf = window.confirm; window.confirm = () => true; }); await p.click('#conti [data-sdkit="준"]'); await ev(() => { window.confirm = window._cf; }); await p.waitForTimeout(300);
   const kit = await ev(() => naiCuts().map(x => { const P = sdpOf(x), f = sdFin(x, P); return { P: P.id, E: f.E?.id, ad: sdAd(x, P).on, pos: f.pos, neg: f.neg, adPos: f.adPos, slots: f.slots, fixed: f.fixed }; }));
   assert(kit[0].fixed && kit[0].slots && kit[0].pos.includes(kit[0].slots.화면 + ',\n' + kit[0].slots.동작 + ',\n\n') && !/:1\.2\)/.test(kit[0].slots.동작) && /white sleeve lining, white pants,\n\(yellow sash:1\.5\), \(flat cloth belt:1\.2\)/.test(kit[0].pos) && /^<lora:checkpoint-e22_s286:0\.6> <lora:checkpoint-e32_s352:0\.2>,\n1boy, male focus, solo, \(mature male:1\.3\),\n\n\(short hair/.test(kit[0].pos) && /natural eyes,\npale skin, lean muscular, collarbone, \(abs:0\.8\),\n\n/.test(kit[0].pos) && /,\n\nsunlight, dramatic lighting, dark, low key,\n\(cold colors:0\.8\), \(high contrast:0\.8\),\n\nwebtoon, korean webtoon/.test(kit[0].pos) && /newest,?$/.test(kit[0].pos), '은휘 블록: 영역별 고정 순서(§188 메인 프롬) · 화면·동작 줄 · 동작 가중치 없음 · 허리까지 의상 ' + JSON.stringify(kit[0].pos));
   assert(/^pink robe, \(text:1\.4\)/.test(kit[0].neg) && /\(black outlines:1\.8\), \(cel shading:1\.8\), \(yellow collar:1\.4\), yellow trim$/.test(kit[0].neg) && kit[0].neg === await ev(() => SD_DB.kit.eunhwi.neg.trim()) && await ev(() => !document.querySelector('#conti [data-sdbase="준"][data-f="pos"]') && document.querySelectorAll('#conti .dw-base .sd-row.var').length === 5 && !!document.querySelector('#conti [data-sdkitown="준"]')), '은휘 블록: 고정 네거티브 그대로(§186) · 영역 표(고정/컷마다) · 직접 고치기');
+  await ev(() => { CT_TAB = 'draw'; renderConti(); });
   assert(kit[1].E === 'talk' && /\(open mouth:0\.8\)/.test(kit[1].slots.표정) && kit[1].neg === kit[0].neg && /\(open mouth:0\.8\)/.test(kit[1].adPos), '대사 컷 → 살짝 입 벌린 웃음 블록 · 네거티브는 고정 그대로');
   assert(kit[2].P === 'still' && /^<lora:checkpoint-e22_s286:0\.6>, no humans/.test(kit[2].pos) && !/e32_s352|soft lining|detailed hair depiction/.test(kit[2].pos) && /^\(1boy:1\.4\), \(1girl:1\.4\), person, human, hand/.test(kit[2].neg), '정물: no humans · 인물 LoRA·트리거 빼고 · 사람 막기');
   // §188 영역 끝에 컷별 추가(이 컷만) · 프롬프트 보기의 영역 표에 추가 칸
@@ -332,8 +337,9 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
   const tone = await ev(() => { const x = naiCuts()[0]; return sdFin(x, sdpOf(x)); });
   assert(!/defined shading|colored lineart/.test(tone.pos) && !/overexposed|washed out|cel shading/.test(tone.neg), '톤 보정 「색이 쨍함」');
   assert(await ev(() => !document.querySelector('#conti [data-f="sdcomp"],#conti [data-f="naicomp"]') && !SD_DB.comp), '구도 블록 없음(§186)');
-  await ev(() => { DW_OPEN.add('dict'); renderConti(); }); await p.click('#conti [data-sddt="ban"]'); await p.fill('#conti [data-sddq]', 'talking'); await p.waitForTimeout(600);
+  await ev(() => { DW_OPEN.add('dict'); CT_TAB = 'info'; renderConti(); }); await p.click('#conti [data-sddt="ban"]'); await p.fill('#conti [data-sddq]', 'talking'); await p.waitForTimeout(600);
   assert(await ev(() => { const r = document.querySelectorAll('#conti .dw-dtbl tbody tr'); return r.length === 1 && /말풍선/.test(r[0].textContent) && document.activeElement.matches('[data-sddq]'); }), 'SD 사전: 탭 · 검색(입력 중 포커스 유지)');
+  await ev(() => { CT_TAB = 'draw'; renderConti(); });
   assert(await ev(() => SD_DB.dict.length > 150 && Object.keys(SD_DB.kit.eunhwi.expr).length === 8), 'DB 내용');
   // 그림 작업에서도 컷 수정(샷·앵글·감정·길이·칸 높이)
   await p.click('#conti .dcard[data-ct="0"] [data-ctedit="0"]'); await p.waitForSelector('#conti .dcard[data-ct="0"] .ct-edit');

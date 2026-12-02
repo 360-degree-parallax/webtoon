@@ -314,6 +314,7 @@ function renderConti(){const el=$('#conti');if(!el)return;const ps=state.panels,
   if(!ps.length){el.innerHTML='<p class="empty">씬 단계에서 컷을 적어주세요.</p>';return}
   const L=naiCuts(),done=cutCount(SCUR,ps),ai=ainFor(),dim=new Set(String(NAISTYLE||'').split(',').map(t=>t.trim().toLowerCase()).filter(Boolean));
   if(typeof CT_TAB!=='undefined'&&CT_TAB==='draw'){el.innerHTML=ctTabs()+drawView(L);return}  // 그림 작업 탭(app-draw.js)
+  if(typeof CT_TAB!=='undefined'&&CT_TAB==='info'&&typeof drawInfoView==='function'){el.innerHTML=ctTabs()+drawInfoView(L);return}  // §197 정보 탭
   if(typeof CT_TAB!=='undefined'&&CT_TAB==='inpaint'&&typeof inpView==='function'){el.innerHTML=ctTabs()+inpView(L);inpMount();return}  // 콘티 인페인트 탭(app-inpaint.js · §191)
   const has=L.map(({p,i})=>!!cutImg(SCUR,i,p));
   const n=ps.length,pct=Math.round(done/n*100);
