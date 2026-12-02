@@ -1743,7 +1743,10 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .inp-res b{font-size:12.5px;color:var(--tg7)}#conti .inp-resl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 #conti .inp-resl button{padding:0;border:2px solid transparent;border-radius:6px;background:var(--tg1);cursor:pointer;line-height:0;min-width:40px;min-height:40px;font-size:12px;color:var(--tg7)}
 #conti .inp-resl button[aria-pressed=true]{border-color:var(--tb)}#conti .inp-resl img{height:72px;width:auto;border-radius:4px}
-#conti .inp-apply{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#conti .inp-undo{margin:0;font-size:12px;color:var(--tg5)}
+#conti .inp-apply{display:flex;flex-direction:column;gap:6px;align-items:flex-start}#conti .inp-apply>b{font-size:12px;color:var(--tg5)}#conti .inp-exp,#conti .inp-exp2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#conti .inp-to{display:inline-flex;gap:6px;align-items:center;font-size:12px}#conti .inp-to select{font:inherit;padding:3px 6px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}#conti .inp-undo{margin:0;font-size:12px;color:var(--tg5)}
 /* §187 SD 진행바 멈추기 */
 #conti .dw-pbar .dw-pstop{margin-left:8px;font-size:12px;color:var(--tg5)}
 #conti .dw-pbar .dw-pstop:hover{color:#e5484d}
+
+/* §193 한글 → 단보루 태그 */
+.ko-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;padding:6px 8px;border:1px dashed var(--line,#ccc);border-radius:8px;font-size:12px}.ko-box .ko-lab{font-weight:600;color:var(--tg5)}.ko-box .ko-in{flex:1 1 180px;min-width:140px;font:inherit;padding:4px 8px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}.ko-box .ko-to{font:inherit;padding:3px 6px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}.ko-box .ko-pv{flex-basis:100%;color:var(--tg5);font-family:ui-monospace,Consolas,monospace;word-break:break-word}.ko-box .ko-pv:empty{display:none}.ko-end{margin:2px 0 6px;font-size:12px;color:var(--tg5);word-break:break-word}.ko-end code{font-size:11px}

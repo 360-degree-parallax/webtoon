@@ -12,7 +12,7 @@ const inpCuts=()=>naiCuts().filter(x=>inpSrcOf(x.i));
 function inpLoadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('그림을 읽지 못했어요'));im.src=src instanceof Blob?URL.createObjectURL(src):src})}
 // 컷 고르기 — 마스크·후보는 컷마다 새로
 async function inpPick(i){if(INP.busy)return;const s=inpSrcOf(i);if(!s)return;CT_CUR=i;
-  Object.assign(INP,{i,src:s,img:null,strokes:[],redo:[],res:[],pick:-1,prev:null,prompt:null,neg:null,cmp:false});renderConti();
+  Object.assign(INP,{i,src:s,img:null,strokes:[],redo:[],res:[],pick:-1,prev:null,prevAt:null,sent:null,to:null,prompt:null,neg:null,cmp:false});renderConti();
   try{const im=await inpLoadImg(s.rec.orig instanceof Blob?s.rec.orig:s.rec.src);if(INP.i!==i)return;INP.img=im;INP.w=im.naturalWidth;INP.h=im.naturalHeight;
     const m=document.createElement('canvas');m.width=INP.w;m.height=INP.h;INP.mask=m;INP.size=Math.max(8,Math.round(Math.min(INP.w,INP.h)/24));renderConti()}catch(e){toast(e.message)}}
 function inpView(L){const C=inpCuts();
@@ -39,15 +39,15 @@ function inpView(L){const C=inpCuts();
         <p class="inp-hint">칠한 곳(빨강)만 다시 그려요 · 조금 넉넉히 칠하면 이음새가 자연스러워요 · B 붓 · E 지우개 · [ ] 크기</p></div>
       <div class="inp-side">
         <div class="inp-sec"><header><b>프롬프트</b><span class="inp-quick">${quick.map(([k,t])=>`<button type="button" class="link" data-inpq="${k}">${t}</button>`).join(' · ')}</span></header>
-          <textarea data-inpf="prompt" rows="7" spellcheck="false" aria-label="인페인트 포지티브">${esc(INP.prompt||'')}</textarea>
+          ${koBox(' data-koinp','예: 감은 눈, 미소, 손가락')}<textarea data-inpf="prompt" rows="7" spellcheck="false" aria-label="인페인트 포지티브" placeholder="한글로 적어도 칸을 벗어나면 태그로 바꿔요">${esc(INP.prompt||'')}</textarea>
           <details><summary>네거티브</summary><textarea data-inpf="neg" rows="5" spellcheck="false" aria-label="인페인트 네거티브">${esc(INP.neg||'')}</textarea></details></div>
         <div class="inp-sec"><header><b>디노이즈</b><small>${INP.dn}</small></header><div class="inp-seg inp-dn" role="radiogroup" aria-label="디노이즈">${dnb}</div>
           <input type="range" min="0.1" max="0.9" step="0.05" value="${INP.dn}" data-inprng="dn" aria-label="디노이즈">
           <div class="inp-two"><label><small>마스크 흐림</small><input type="number" min="0" max="64" value="${INP.blur}" data-inpnum="blur"></label><label><small>둘레 여유(px)</small><input type="number" min="0" max="256" value="${INP.pad}" data-inpnum="pad"></label></div></div>
         <div class="inp-go">${INP.busy?`<button type="button" class="tpill busy" disabled><i class="spin" aria-hidden="true"></i>${esc(INP.prog||'보내는 중')}</button><button type="button" class="link" data-inpstop>멈추기</button>`:`<button type="button" class="tpill done" data-inpgo${con&&has&&INP.img?'':' disabled'} title="${!con?'SD WebUI 연결 확인이 필요해요':!has?'먼저 고칠 곳을 칠해 주세요':'마스크 부분만 다시 그려요'}">인페인트${INP.res.length?' 한 번 더':''}</button>`}</div>
         ${res}
-        ${INP.res.length?`<div class="inp-apply"><button type="button" class="tpill dw-go" data-inpapply${INP.pick<0||INP.busy?' disabled':''}>콘티에 넣기 <small>${INP.w}×${INP.h}</small></button>${R?`<button type="button" class="link" data-inpbase title="이 결과 위에 이어서 칠하고 다시 인페인트">이 결과로 이어서</button>`:''}</div>`:''}
-        ${INP.prev?`<p class="inp-undo">넣기 전 그림을 기억해요 <button type="button" class="link" data-inprevert>콘티 그림 되돌리기</button></p>`:''}
+        ${INP.res.length?`<div class="inp-apply"><b>내보내기</b><div class="inp-exp"><button type="button" class="tpill dw-go" data-inpapply${INP.pick<0||INP.busy?' disabled':''} title="고른 결과를 컷 그림(③ SD 마감 · 편집 화면이 쓰는 그림)으로 · 원본 크기 그대로">컷으로 내보내기 <small>${INP.w}×${INP.h}</small></button><label class="inp-to"><span>→</span><select data-inpto aria-label="내보낼 컷">${naiCuts().map(q=>`<option value="${q.i}"${q.i===(INP.to??i)?' selected':''}>${q.i+1}번 컷${q.i===i?' (이 컷)':dImg(q.i,'final')?' · 그림 바꿈':' · 빈 칸'}</option>`).join('')}</select></label></div><div class="inp-exp2"><button type="button" class="link" data-inpdl${INP.pick<0?' disabled':''} title="고른 결과를 PNG 파일로(원본 크기)">파일로 받기</button>${R?`<button type="button" class="link" data-inpbase title="이 결과 위에 이어서 칠하고 다시 인페인트">이 결과로 이어서</button>`:''}</div></div>`:''}
+        ${INP.sent!=null?`<p class="inp-undo">${INP.sent+1}번 컷으로 내보냈어요 <button type="button" class="link" data-inpshow-cut="${INP.sent}">그림 작업에서 보기</button>${INP.prev?` · <button type="button" class="link" data-inprevert>내보내기 전으로 되돌리기</button>`:''}</p>`:''}
       </div></div></section>`}
 // 캔버스는 다시 그려도 유지(INP.view) — renderConti 뒤에 자리만 옮겨 붙임
 function inpMount(){const st=document.querySelector('#conti [data-inpstage]');if(!st||!INP.img)return;
@@ -93,12 +93,12 @@ async function inpPoll(){if(!INP.busy)return;let t='';try{const g=await sdApi('/
   const s=Math.round((Date.now()-INP.t0)/1000);INP.prog=`${t} · ${s}초`;const b=document.querySelector('#conti .inp-go .tpill.busy');if(b)b.innerHTML=`<i class="spin" aria-hidden="true"></i>${esc(INP.prog)}`}
 async function inpStop(){if(!INP.busy)return;INP.stop=true;try{const g=await sdApi('/internal/progress',{id_task:INP.tid,id_live_preview:-1,live_preview:false});if(g.active)await sdApi('/sdapi/v1/interrupt',{})}catch(_){}}
 // 콘티(③ 컷 그림)에 넣기 — 원본 크기 PNG를 record.orig로, 화면 그림은 줄여서 · 넣기 전 그림은 기억해서 되돌리기
-async function inpApply(){const R=INP.res[INP.pick];if(!R)return;const i=INP.i,old=dImg(i,'final');
+async function inpApply(){const R=INP.res[INP.pick];if(!R)return;const i=INP.to??INP.i,old=dImg(i,'final');if(i!==INP.i&&old&&!confirm(`${i+1}번 컷 그림을 이 결과로 바꿀까요? (내보내기 전 그림은 「되돌리기」로 돌릴 수 있어요)`))return;
   INP.prev=old?{...old}:{none:true};const f=new File([R.blob],`cut-${i+1}-inpaint.png`,{type:'image/png'});f.naiOrig={w:INP.w,h:INP.h,...(old?.up?{up:old.up}:{})};
-  await attachCut(f,i);if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷 콘티 그림에 넣었어요 · ${INP.w}×${INP.h}`);
+  await attachCut(f,i);if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 ③ · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
   const s=inpSrcOf(i);INP.src=s;INP.img=R.im;INP.res=[];INP.pick=-1;INP.basek=undefined;INP.strokes=[];INP.redo=[];inpRedrawMask();renderConti()}
-async function inpRevert(){const p=INP.prev,i=INP.i;if(!p)return;if(!confirm(`${i+1}번 컷 콘티 그림을 넣기 전으로 되돌릴까요?`))return;
-  const id=cutId(SCENES[SCUR].id,i);if(p.none){delete IMG.cut[id];idb.del(id)}else{IMG.cut[id]=p;await idb.put(p)}INP.prev=null;if(typeof rerenderCuts==='function')rerenderCuts();const j=i;INP.i=-1;await inpPick(j);toast('되돌렸어요')}
+async function inpRevert(){const p=INP.prev,i=INP.prevAt??INP.i;if(!p)return;if(!confirm(`${i+1}번 컷 그림을 내보내기 전으로 되돌릴까요?`))return;
+  const id=cutId(SCENES[SCUR].id,i);if(p.none){delete IMG.cut[id];idb.del(id)}else{IMG.cut[id]=p;await idb.put(p)}INP.prev=null;INP.sent=null;if(typeof rerenderCuts==='function')rerenderCuts();if(i!==INP.i){renderConti();toast('되돌렸어요');return}const j=i;INP.i=-1;await inpPick(j);toast('되돌렸어요')}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest('#conti .inp'))return;
   const c=t.closest('[data-inpcut]');if(c){inpPick(+c.dataset.inpcut);return}
   const tl=t.closest('[data-inptool]');if(tl){INP.tool=tl.dataset.inptool;document.querySelectorAll('#conti [data-inptool]').forEach(b=>b.setAttribute('aria-checked',b===tl));return}
@@ -109,7 +109,9 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest
   const d=t.closest('[data-inpdn]');if(d){INP.dn=+d.dataset.inpdn;renderConti();return}
   if(t.closest('[data-inpgo]')){inpGo();return}if(t.closest('[data-inpstop]')){inpStop();return}
   const r=t.closest('[data-inpres]');if(r){INP.pick=+r.dataset.inpres;renderConti();return}
-  if(t.closest('[data-inpapply]')){inpApply();return}if(t.closest('[data-inprevert]')){inpRevert();return}
+  if(t.closest('[data-inpapply]')){inpApply();return}
+  if(t.closest('[data-inpdl]')){const R=INP.res[INP.pick];if(!R)return;const a=document.createElement('a'),u=URL.createObjectURL(R.blob);a.href=u;a.download=`컷${INP.i+1}-인페인트-${INP.w}x${INP.h}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}
+  const sc=t.closest('[data-inpshow-cut]');if(sc){CT_CUR=+sc.dataset.inpshowCut;CT_TAB='draw';try{localStorage.setItem('rough-ct-tab','draw')}catch(_){}renderConti();document.querySelector(`#conti .dcard[data-ct="${CT_CUR}"]`)?.scrollIntoView({block:'start'});return}if(t.closest('[data-inprevert]')){inpRevert();return}
   if(t.closest('[data-inpbase]')){INP.basek=INP.pick;INP.img=INP.res[INP.pick].im;INP.res=[];INP.pick=-1;INP.strokes=[];INP.redo=[];inpRedrawMask();renderConti();toast('이 결과 위에 이어서 칠해요 · 「콘티에 넣기」 전까지 콘티 그림은 그대로');return}});
 document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('#conti [data-inpcmp]');if(!b)return;INP.cmp=true;inpPaint();const up=()=>{INP.cmp=false;inpPaint();removeEventListener('pointerup',up)};addEventListener('pointerup',up)});
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest('#conti .inp'))return;
@@ -118,6 +120,9 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest
   if(t.matches('[data-inprng]')){INP.dn=Math.round(+t.value*100)/100;const s=t.closest('.inp-sec');s.querySelector('header small').textContent=INP.dn;s.querySelectorAll('[data-inpdn]').forEach(b=>b.setAttribute('aria-checked',Math.abs(+b.dataset.inpdn-INP.dn)<.001));return}
   if(t.matches('[data-inpnum]')){INP[t.dataset.inpnum]=Math.max(0,+t.value||0);return}
   if(t.matches('[data-inpshow]')){INP.show=t.checked;inpPaint()}});
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#conti .inp'))return;
+  if(t.matches('[data-inpto]')){INP.to=+t.value===INP.i?null:+t.value;return}
+  if(t.matches('[data-inpf]')&&koHas(t.value)){const f=t.dataset.inpf;koField(t.value).then(r=>{INP[f]=r.text;t.value=r.text;toast(koNote(r),3200)})}});  // §193 한글로 적으면 칸을 벗어날 때 태그로
 // 단축키: B 붓 · E 지우개 · [ ] 크기 · Ctrl+Z 되돌리기
 document.addEventListener('keydown',e=>{if(typeof CT_TAB==='undefined'||CT_TAB!=='inpaint'||!document.querySelector('#conti .inp')||e.target.closest?.('input,textarea,select,[contenteditable],dialog'))return;const k=e.key;
   if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){e.preventDefault();e.stopPropagation();document.querySelector(e.shiftKey?'#conti [data-inpredo]':'#conti [data-inpundo]')?.click();return}

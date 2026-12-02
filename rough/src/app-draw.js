@@ -141,6 +141,7 @@ function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who|
     if(main)note.push(`${main}의 SD 기본 프롬프트가 없어서 NovelAI 태그로 만들었어요. 위 「캐릭터 SD 기본 프롬프트」에 쓰던 프롬프트를 붙이면 자세만 바꿔 끼워요`);
     if(C)note.push(`구도 블록 「${C.label}」을 넣었어요${C.note?` — ${C.note}`:''}`);
   }
+  {const ex=sdAddOf(x.i).__끝;if(ex)pos=B.fixed?`${pos.replace(/[,\s]+$/,'')},\n${ex},`:`${pos.replace(/[,\s]+$/,'')}, ${ex}`}  // §193 「한글로 태그」·직접 추가한 포지티브 끝 태그(이 컷만)
   let posList=sdTags(pos.replace(/\n?BREAK\n?/g,',')).map(sdName);
   if(!B.fixed&&posList.some(t=>/^looking (away|back|up|down|to the side|at another)/.test(t))&&!/looking at viewer/.test(C?.pos||'')){pos=sdMapTags(pos,t=>sdName(t)==='looking at viewer'?null:t);posList=posList.filter(t=>t!=='looking at viewer')}
   const posNames=new Set(posList),flower=posList.some(t=>/blossom|flower|branch|petal/.test(t));
@@ -205,6 +206,7 @@ function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name
     pos=uniqTags([...sdTags(S.front.replace(/^(<lora:[^>]+>)\s*/,'$1, ')),...T.frame,...T.ang,...T.props,...T.place,...style]).join(', ');
     neg=uniqTags([...sdTags(S.negFront),...sdTags(neg)]).filter(t=>!/^(scenery)$/.test(sdName(t))||!/scenery/.test(pos)).join(', ');
     note.push('정물·배경: no humans로 시작, 인물용 LoRA(e32)와 soft lining·detailed hair depiction은 빼고, 네거티브 앞에 사람 막기');
+    {const ex=sdAddOf(x.i).__끝;if(ex)pos=`${pos.replace(/[,\s]+$/,'')}, ${ex}`}  // §193 정물·배경도 끝 태그
   }
   if(!b.fixed&&(P.id==='hand'||b.C?.id==='hand'||b.C?.id==='reach')){const hn=sdTags('(extra fingers:1.3), (fused fingers:1.3), extra hands, long nails'),have=new Set(sdTags(neg).map(sdName));neg=[...hn.filter(t=>!have.has(sdName(t))),neg].join(', ')}
   if(!b.edited){if(!b.fixed){pos=sdBan(pos,'pos',!!K,hits);neg=sdBan(neg,'neg',!!K,hits)}const tn=sdEdit(x.i,'sdtone');if(tn){const r=sdToneApply(pos,neg,tn);pos=r.pos;neg=r.neg;note.push(`톤 보정 「${SDK().tone[tn].label}」 — ${SDK().tone[tn].note}`)}}
@@ -598,6 +600,8 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
         <div class="dw-fh"><div><h4>SD 마감 <span class="dw-pn">${P.no} ${P.name}</span>${next==='sd'?' <span class="dw-nx">다음 단계</span>':''}</h4><p>${picked&&P.id!==auto.id?`직접 고름 · 추천은 ${SDP_BY[auto.id].no} ${SDP_BY[auto.id].name} <button type="button" class="link" data-dwsdp="${i}" data-v="">추천으로</button>`:`추천 — ${esc(auto.why)}`}</p></div>
           <div class="dw-copy">${sdBase()?(()=>{const b=SD_BUSY.get(i),no=P.tab==='inpaint'||!(P.id==='merge'?fi:sk);return `<button type="button" class="tpill done${b?' busy':''}" data-sdgen="${i}"${b||no?' disabled':''} title="${P.tab==='inpaint'?'인페인트는 「인페인트」 탭에서':no?(P.id==='merge'?'먼저 ③ 그림이 있어야 해요':'먼저 ① 스케치를 넣어 주세요'):`WebUI API로 ${P.no} ${P.name} 설정 그대로 ①에서 만들어 ③에 넣어요`}">${b?`<i class="spin" aria-hidden="true"></i>${esc(b)}`:'SD로 생성'}</button>`})():''}<button type="button" class="tpill${sdBase()?'':' done'}" data-dwcopy="${i}" data-k="all" title="프롬프트 + 네거티브 + 세팅 값(PNG Info 꼴) — WebUI 프롬프트 칸에 붙여 넣고 ↙를 누르면 칸에 채워져요"><span class="lg">설정 통째로 </span>복사</button><button type="button" class="tpill" data-dwcopy="${i}" data-k="prompt" title="포지티브 + Negative prompt 줄만">프롬프트만</button></div></div>
         ${sdLvHtml(x,P,ad)}
+        ${(()=>{const end=sdAddOf(i).__끝,secs=f.fixed&&f.K?.sections?f.K.sections.filter(Boolean).map(s=>s[0]):[];  // §193 한글로 태그 넣기 — 블록 인물은 영역을 골라서
+          return koBox(` data-kocut="${i}"`,'예: 뒷모습, 벚꽃, 바람에 날리는 머리',[...secs.map(k=>`<option value="${esc(k)}"${k==='동작'?' selected':''}>${esc(k)} 끝</option>`),`<option value="">포지티브 끝</option>`].join(''))+(end?`<p class="ko-end">포지티브 끝에 붙인 태그: <code>${esc(end)}</code> <button type="button" class="link" data-koendclr="${i}">지우기</button></p>`:'')})()}
         ${dwDet(`${i}|sdp`,`<b>프리셋 직접 고르기</b><span>보통은 안 건드려도 돼요 · 방식(txt2img·img2img)·후보정</span>`,`<div class="dw-chips" role="group" aria-label="컷 프리셋">${SDP.filter(q=>!q.post).map(chip).join('')}</div>
         <div class="dw-chips post" role="group" aria-label="후보정 프리셋"><span>후보정</span>${SDP.filter(q=>q.post).map(chip).join('')}</div>`)}
         <div class="dw-opts">${(()=>{const main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'sdexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'sdtone')||'';
@@ -642,6 +646,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     const sg=t.closest('[data-sdgen]');if(sg){CT_CUR=+sg.dataset.sdgen;sdGen(+sg.dataset.sdgen);return}
     if(t.closest('[data-sdgenall]')){sdGenAll();return}
     const vw=t.closest('[data-dwview]');if(vw){const[a,k]=vw.dataset.dwview.split('|');dwViewOpen(a===''?CT_CUR:+a,k);return}
+    const ke=t.closest('[data-koendclr]');if(ke){const i=+ke.dataset.koendclr,a={...(sdEdit(i,'sdadd')||{})};delete a.__끝;setSdEdit(i,'sdadd',Object.keys(a).length?a:null);renderConti();return}
     const lv=t.closest('[data-sdlv]');if(lv){sdLvSet(+lv.dataset.sdlv,lv.dataset.f,lv.dataset.v);return}
     const tb=t.closest('[data-sdtip]');if(tb){sdTipApply(+tb.dataset.sdtip,+tb.dataset.j);return}
     const sg2=t.closest('[data-sdseg]');if(sg2){const i=+sg2.dataset.sdseg;CT_CUR=i;setSdEdit(i,sg2.dataset.f,sg2.dataset.v||null);renderConti();return}
@@ -660,7 +665,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
   el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkSketch(t.files);t.value='';return}
-    if(t.matches('[data-sdadd]')){const i=+t.dataset.sdadd,a={...(sdEdit(i,'sdadd')||{})};CT_CUR=i;if(t.value.trim())a[t.dataset.k]=t.value.trim();else delete a[t.dataset.k];setSdEdit(i,'sdadd',Object.keys(a).length?a:null);renderConti();return}
+    if(t.matches('[data-sdadd]')){const i=+t.dataset.sdadd,k=t.dataset.k;koField(t.value.trim()).then(r=>{const a={...(sdEdit(i,'sdadd')||{})};CT_CUR=i;if(r.text.trim())a[k]=r.text.trim();else delete a[k];setSdEdit(i,'sdadd',Object.keys(a).length?a:null);if(r.hits.length||r.miss.length)toast(koNote(r),3200);renderConti()});return}  // §193 한글은 단보루 태그로
     if(t.matches('[data-sdset],[data-sdrng]')){sdSetSave(+(t.dataset.sdset??t.dataset.sdrng),t.dataset.f,t.value,+t.min,+t.max);return}
     if(t.matches('[data-sdopt]')){const i=+t.dataset.sdopt,v=t.value,f=t.dataset.f;CT_CUR=i;setSdEdit(i,f,v==='__auto'||(/tone$/.test(f)&&!v)?null:v);if(/^nai/.test(f)&&dImg(i,'draft'))DW_ADJ.add(i);renderConti();return}
     if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&dImg(i,'draft')){DW_ADJ.add(i);renderConti()}}
