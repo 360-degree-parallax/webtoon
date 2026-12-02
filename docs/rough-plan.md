@@ -1703,4 +1703,5 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 ## 184. Forge에서 Hires 컷 생성 500 오류 고침(2026-12-02) 요청: 「SD로 생성」에 WebUI 오류 500 · argument of type 'NoneType' is not iterable
 
 - 원인: 작가 WebUI는 Forge. Hires fix를 켠 txt2img(① 얼굴 클로즈업 · ② 단순 상반신 · 큰 크기)를 API로 보낼 때 `hr_additional_modules`가 비어 있으면 Forge가 `'Use same choices' in None`에서 멈춤
-- Hires를 켤 때 `hr_checkpoint_name: Use same checkpoint` · `hr_additional_modules: [Use same choices]` · `hr_sampler_name: Use same sampler` · `hr_scheduler: Use same scheduler`를 함께 보냄(A1111은 모르는 칸을 무시)
+- Hires를 켤 때 `hr_checkpoint_name: Use same checkpoint` · `hr_additional_modules: [Use same choices]` · `hr_sampler_name`·`hr_scheduler`(첫 패스와 같은 이름)를 함께 보냄(A1111은 모르는 칸을 무시)
+- 작가 WebUI에서 256px·2스텝으로 확인: 빼면 500(NoneType), `Use same sampler`는 500(bad sampler name), 지금 값은 200
