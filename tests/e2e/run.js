@@ -264,6 +264,16 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   await ev(() => { DW_OPEN.add('dict'); renderConti(); }); await p.click('#conti [data-sddt="ban"]'); await p.fill('#conti [data-sddq]', 'talking'); await p.waitForTimeout(600);
   assert(await ev(() => { const r = document.querySelectorAll('#conti .dw-dtbl tbody tr'); return r.length === 1 && /말풍선/.test(r[0].textContent) && document.activeElement.matches('[data-sddq]'); }), 'SD 사전: 탭 · 검색(입력 중 포커스 유지)');
   assert(await ev(() => SD_DB.dict.length > 150 && SD_DB.comp.length === 11 && Object.keys(SD_DB.kit.eunhwi.expr).length === 8 && !/yellow collar/.test(SDCOM.neg)), 'DB 내용 · 공통 네거티브에서 yellow collar 뺌');
+  // NovelAI 초안 조절: 블록 외형 → NovelAI 문법(LoRA 없음 · 1.2::태그::) · 구도 블록 · 톤 · 컷 세기
+  const na = await ev(() => { const x = naiCuts()[1]; setSdEdit(1, 'naicomp', 'profile'); setSdEdit(1, 'naistr', 0.25); const o = draftOpts(naiCuts()[1]); return { p: o.prompt, c: (o.chars[0] || {}).prompt || '', n: o.negative, st: o.strength }; });
+  assert(/profile/.test(na.p) && /from side/.test(na.p) && /1\.2::short hair::/.test(na.c) && /1\.2::yellow eyes::/.test(na.c) && !/<lora|soft lining|\(short hair/.test(na.c + na.p) && /two eyes visible/.test(na.n) && Math.abs(na.st - 0.25) < 1e-9, 'NovelAI 초안 조절: 블록 외형 NovelAI 문법 · 구도 블록(옆모습) · 컷 세기 ' + JSON.stringify(na).slice(0, 300));
+  await ev(() => { setSdEdit(1, 'naicomp', null); setSdEdit(1, 'naistr', null); renderConti(); });
+  assert(await ev(() => !!document.querySelector('#conti [data-sdopt="1"][data-f="naicomp"]') && !!document.querySelector('#conti [data-naistrc="1"]') && !!document.querySelector('#conti [data-sdopt="1"][data-f="naiexpr"]')), 'NovelAI 초안 조절 칸(구도·표정·톤·세기)');
+  // 그림 작업에서도 컷 수정(샷·앵글·감정·길이·칸 높이)
+  await p.click('#conti .dcard[data-ct="0"] [data-ctedit="0"]'); await p.waitForSelector('#conti .dcard[data-ct="0"] .ct-edit');
+  await p.selectOption('#conti .dcard[data-ct="0"] .ct-edit select[data-ctf="shot"]', '전경'); await p.waitForTimeout(300);
+  assert(await ev(() => state.panels[0].shot === '전경' && /\{[^}]*전경/.test(CUTS[0]) && !!document.querySelector('#conti .dcard[data-ct="0"] [data-dwregen="0"]') && !document.querySelector('#conti .dcard [data-ctregen]')), '그림 작업에서 컷 샷 고치기 → 씬 글에 반영 · 이 컷 다시 읽기 버튼');
+  await ev(() => { CT_EDIT.clear(); });
   await ev(() => { delete SDBASE['준']; saveSdBase(); DW_DQ = ''; });
   await p.click('#conti [data-cttab="prompt"]'); await p.waitForTimeout(300);
   assert(await ev(() => CT_TAB === 'prompt' && !!document.querySelector('#conti .ccard:not(.dcard)')), '프롬프트 탭으로 돌아옴');
