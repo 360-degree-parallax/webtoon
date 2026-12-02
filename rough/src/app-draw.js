@@ -11,22 +11,22 @@ const saveSdBase=()=>{try{localStorage.setItem('rough-sd-base',JSON.stringify(SD
 function ctTabs(){const cur=CT_TAB||'prompt';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${[['prompt','프롬프트'],['draw','그림 작업'],['inpaint','인페인트']].map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
 
 // ---------- SD 공통 세팅(사내 공통값 · 은휘 가이드 기준, 작성자 기억 기준 — 팀 확인 후 확정 필요) ----------
-const SD_COM_DEF={api:'',ckpt:'cwd_v1.safetensors',vae:'cwd_vae_v1.safetensors',sampler:'Euler a',sched:'SGM Uniform',steps:28,cfg:5.5,hrUp:'R-ESRGAN 4x+ Anime6B',hrScale:1.2,hrDn:0.3,cnMod:'lineart_anime',cnModel:'cwd_controllnet_v2',adModel:'face_yolov8n.pt',adConf:0.6,
+const SD_COM_DEF={api:'',ckpt:'cwd_v1.safetensors',vae:'cwd_vae_v1.safetensors',sampler:'Euler a',sched:'SGM Uniform',steps:28,cfg:5.5,hrUp:'R-ESRGAN 4x+ Anime6B',hrScale:1.2,hrDn:0.3,cnMod:'lineart_anime',cnModel:'cwd_controllnet_v2',adModel:'face_yolov8n.pt',adConf:0.6,adModel2:'hand_yolov8n.pt',adConf2:0.5,adDn2:0.35,adHand:'hand, (detailed fingers:1.1), five fingers',adHandNeg:'(extra fingers:1.3), (fused fingers:1.3), (missing fingers:1.2), (bad hands:1.3), extra hands',
   loras:'<lora:checkpoint-e22_s286:0.6>, <lora:checkpoint-e32_s352:0.2>',
   neg:(window.SD_DB&&SD_DB.kit&&SD_DB.kit.eunhwi&&SD_DB.kit.eunhwi.neg)||'(text:1.4), (speech bubble:1.4), letters, lowres, bad anatomy, (bad hands:1.3), (worst quality, bad quality:1.2), jpeg artifacts, signature, watermark',
   adNeg:'(eyeliner:1.2), (smoky eyes:1.2), makeup, (glossy lips:1.2), (white eyelashes:1.3), (fang:1.3), (evil smile:1.2), expressionless, (constricted pupils:1.2), green eyes, multicolored eyes, heterochromia, (shadow on face:1.1), (branch:1.4), (flower:1.4), facial mark, mole, realistic, lowres',
   adTail:'soft color, soft lining, (thin lineart:1.1), masterpiece, best quality'};
 var SDCOM={...SD_COM_DEF};try{Object.assign(SDCOM,JSON.parse(localStorage.getItem('rough-sd-com')||'{}'))}catch(_){}
 const saveSdCom=()=>{const d={};for(const k in SDCOM)if(String(SDCOM[k])!==String(SD_COM_DEF[k]))d[k]=SDCOM[k];try{localStorage.setItem('rough-sd-com',JSON.stringify(d))}catch(_){}};
-const SD_COM_F=[['ckpt','Checkpoint'],['vae','VAE'],['sampler','Sampling method'],['sched','Schedule type'],['steps','Steps'],['cfg','CFG Scale'],['hrUp','Hires 업스케일러'],['hrScale','Hires 배율'],['hrDn','Hires 디노이즈'],['cnMod','ControlNet 전처리기'],['cnModel','ControlNet 모델'],['adModel','ADetailer 모델'],['adConf','ADetailer confidence']];
+const SD_COM_F=[['ckpt','Checkpoint'],['vae','VAE'],['sampler','Sampling method'],['sched','Schedule type'],['steps','Steps'],['cfg','CFG Scale'],['hrUp','Hires 업스케일러'],['hrScale','Hires 배율'],['hrDn','Hires 디노이즈'],['cnMod','ControlNet 전처리기'],['cnModel','ControlNet 모델'],['adModel','ADetailer 1st 모델(얼굴)'],['adConf','ADetailer 1st confidence'],['adModel2','ADetailer 2nd 모델(손)'],['adConf2','ADetailer 2nd confidence'],['adDn2','ADetailer 2nd 디노이즈']];
 
 // ---------- SD 마감 프리셋(경우의 수) ----------
 // cn = [Weight, 시작, 끝] · dn = img2img 디노이즈 · ad = ADetailer 기본 · inp = 인페인트(blur·padding·크기) · post = 후보정(완성 그림에 한 번 더)
 const SDP=[
-  {id:'face',no:'①',name:'얼굴 클로즈업',way:'방식 A',tab:'txt2img',cn:[0.5,0,0.4],cnR:'0.45~0.5 / 0~0.35~0.4',ad:false,hires:true,when:'클로즈업·옆모습 클로즈업처럼 얼굴이 크게 나오는 컷. 초벌의 얼굴은 버리고 구도만 빌려 SD가 새로 그림'},
-  {id:'upper',no:'②',name:'단순 상반신',way:'방식 A',tab:'txt2img',cn:[0.55,0,0.45],cnR:'0.55 / 0~0.45',ad:false,hires:true,when:'팔짱·손가락 쉿처럼 손 동작이 단순한 상반신'},
+  {id:'face',no:'①',name:'얼굴 클로즈업',way:'방식 A',tab:'txt2img',cn:[0.5,0,0.4],cnR:'0.45~0.5 / 0~0.35~0.4',ad:true,adDn:0.3,hires:true,when:'클로즈업·옆모습 클로즈업처럼 얼굴이 크게 나오는 컷. 초벌의 얼굴은 버리고 구도만 빌려 SD가 새로 그림'},
+  {id:'upper',no:'②',name:'단순 상반신',way:'방식 A',tab:'txt2img',cn:[0.55,0,0.45],cnR:'0.55 / 0~0.45',ad:true,adDn:0.35,hires:true,when:'팔짱·손가락 쉿처럼 손 동작이 단순한 상반신'},
   {id:'body',no:'③',name:'반신~전신·소품',way:'방식 B',tab:'img2img',cn:[0.8,0,0.6],cnR:'0.8 / 0~0.55~0.6',dn:0.6,dnR:'0.6~0.65',ad:true,adDn:0.4,when:'얼굴이 작은 반신~전신, 꽃가지·손 뻗기처럼 소품·손 동작이 중요한 컷. 초벌 구성은 살리고 그림체만 크게 바꿈'},
-  {id:'hand',no:'⑧',name:'손 클로즈업',way:'방식 B',tab:'img2img',cn:[0.85,0,0.6],cnR:'0.85 / 0~0.6',dn:0.6,dnR:'0.55~0.65',ad:false,when:'손이 크게 나오는 컷'},
+  {id:'hand',no:'⑧',name:'손 클로즈업',way:'방식 B',tab:'img2img',cn:[0.85,0,0.6],cnR:'0.85 / 0~0.6',dn:0.6,dnR:'0.55~0.65',ad:true,adDn:0.35,when:'손이 크게 나오는 컷'},
   {id:'still',no:'⑨',name:'정물·배경',way:'방식 B',tab:'img2img',cn:[0.85,0,0.8],cnR:'0.85 / 0~0.8',dn:0.35,ad:false,when:'인물 없는 소품·배경 컷'},
   {id:'faceinp',no:'④',name:'얼굴만 다시 그리기',way:'인페인트',tab:'inpaint',cn:[0.5,0,0.4],cnR:'0.5 / 0~0.4 (얼굴 각도 고정)',dn:0.5,dnR:'0.5 · 덜 바뀌면 0.55 · 각도가 틀어지면 0.45',ad:false,inp:{blur:12,pad:96,size:768},post:true,when:'③ 결과에서 몸·배경은 좋은데 얼굴이 캐릭터 같지 않을 때. ADetailer로는 잘 안 바뀌고 0.6까지 올리면 얼굴이 납작해짐'},
   {id:'eye',no:'⑤',name:'눈',way:'인페인트',tab:'inpaint',dn:0.3,ad:false,inp:{blur:4,pad:48,size:768},post:true,when:'눈색·속눈썹만 고칠 때. 한 눈씩'},
@@ -173,6 +173,8 @@ function sdFace(name){const src=String(sdBaseOf(name).pos||NAITAGS[name]||'').re
   const tags=sdTags(src).filter(t=>!/^</.test(t)&&/(hair|eyes|pupils|eyelashes|bangs|ahoge|skin|^mature|handsome|beautiful)/.test(sdName(t))&&!/(ornament|ribbon|clip|band|accessory|headdress|hat)/.test(sdName(t)));
   const g=sdTags(src).map(sdName).find(t=>/^(1boy|1girl|boy|girl)$/.test(t))||'';
   return{tags,gender:g?(/boy/.test(g)?'1boy':'1girl'):'',male:/boy/.test(g)||/\b(male|man)\b/.test(src)}}
+// §194 ADetailer 2nd(손) 프롬프트 — 그림체 꼬리를 붙여 손만 다시 그림
+const sdAdHand=()=>({pos:[SDCOM.adHand,SDCOM.adTail].filter(Boolean).join(', '),neg:SDCOM.adHandNeg||''});
 // ADetailer 켜기·끄기 판단 → {on, dn, why}
 // ADetailer: 컷에서 직접 켬/끔·세기를 정했으면 그 값, 아니면 자동 판단
 function sdAd(x,P){const a=sdAdAuto(x,P),v=sdEdit(x.i,'sdad'),dn=sdEdit(x.i,'sdaddn'),d0=a.dn||P.adDn||0.4;
@@ -182,7 +184,7 @@ function sdAdAuto(x,P){const T=sdCutTags(x),s=[...T.act,...T.ang].join(', '),man
   if(P.ad&&(C?.adOff||E?.adOff))return{on:false,why:`「${(C?.adOff?C:E).label}」이라 끔`};
   if(P.ad&&SD_TOUCHFACE.test(s))return{on:false,why:'손이 얼굴에 닿는 컷이라 끔(손가락이 뭉개짐)'};
   if(P.ad&&SD_BACK.test(s))return{on:false,why:'뒷모습·옆모습이라 끔(엉뚱한 곳을 얼굴로 잡음)'};
-  if(P.ad)return{on:true,dn:P.adDn||0.4,why:many?'인물 여러 명 · 얼굴이 작은 컷이라 켬':'얼굴이 작은 컷이라 켬'};
+  if(P.ad)return{on:true,dn:P.adDn||0.4,why:`기본 켬 · 1st 얼굴(${SDCOM.adModel})${SDCOM.adModel2?` · 2nd 손(${SDCOM.adModel2})`:''}${many?' · 인물 여러 명':''}`};
   if(many&&(P.id==='face'||P.id==='upper'))return{on:false,why:'인물이 여럿이라 얼굴이 작으면 켜기(0.35)'};
   return{on:false,why:''}}
 // 프리셋에 맞춘 최종 프롬프트 → {pos, neg, adPos, adNeg, note}
@@ -236,7 +238,7 @@ function sdInfo(x,P){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),L=sdPlan(x,P);
   else if(P.hires)a.push(`Denoising strength: ${C.hrDn}`,`Hires upscale: ${C.hrScale}`,`Hires upscaler: ${C.hrUp}`);else if(P.dn!=null)a.push(`Denoising strength: ${P.dn}`);
   if(P.inp)a.push(`Mask blur: ${P.inp.blur}`,'Inpaint area: Only masked',`Masked area padding: ${P.inp.pad}`,'Masked content: original');
   if(P.cn)a.push(`ControlNet 0: "Module: ${C.cnMod}, Model: ${C.cnModel}, Weight: ${P.cn[0]}, Resize Mode: Crop and Resize, Guidance Start: ${P.cn[1]}, Guidance End: ${P.cn[2]}, Pixel Perfect: True, Control Mode: Balanced"`);
-  if(ad.on)a.push(`ADetailer model: ${C.adModel}`,`ADetailer prompt: ${sdQ(f.adPos)}`,`ADetailer negative prompt: ${sdQ(f.adNeg)}`,`ADetailer confidence: ${C.adConf}`,'ADetailer mask only top k largest: 1',`ADetailer denoising strength: ${ad.dn}`,'ADetailer inpaint only masked: True','ADetailer inpaint padding: 32','ADetailer use inpaint width height: True',`ADetailer inpaint width: ${SD_AD_RES}`,`ADetailer inpaint height: ${SD_AD_RES}`);
+  if(ad.on)a.push(`ADetailer model: ${C.adModel}`,`ADetailer prompt: ${sdQ(f.adPos)}`,`ADetailer negative prompt: ${sdQ(f.adNeg)}`,`ADetailer confidence: ${C.adConf}`,'ADetailer mask only top k largest: 1',`ADetailer denoising strength: ${ad.dn}`,'ADetailer inpaint only masked: True','ADetailer inpaint padding: 32','ADetailer use inpaint width height: True',`ADetailer inpaint width: ${SD_AD_RES}`,`ADetailer inpaint height: ${SD_AD_RES}`,...(C.adModel2?[`ADetailer model 2nd: ${C.adModel2}`,`ADetailer prompt 2nd: ${sdQ(sdAdHand().pos)}`,`ADetailer negative prompt 2nd: ${sdQ(sdAdHand().neg)}`,`ADetailer confidence 2nd: ${C.adConf2}`,`ADetailer denoising strength 2nd: ${C.adDn2}`,'ADetailer inpaint only masked 2nd: True','ADetailer inpaint padding 2nd: 32']:[]));
   return `${f.pos}\nNegative prompt: ${f.neg}\n${a.join(', ')}`}
 const sdCopy=x=>{const s=sdBuild(x);return `${s.pos}\nNegative prompt: ${s.neg}`};  // 프롬프트만(포지티브 + 네거티브)
 const sdCopyP=(x,P)=>{const f=sdFin(x,P);return `${f.pos}\nNegative prompt: ${f.neg}`};
@@ -324,7 +326,7 @@ function sdPayload(x,P,b64){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),L=sdPla
   // 샘플러는 'Use same sampler'를 API가 거절(bad sampler name)해서 첫 패스와 같은 이름을 그대로 보냄 — 작가 WebUI(Forge)에서 확인
   if(pl.enable_hr)Object.assign(pl,{hr_checkpoint_name:'Use same checkpoint',hr_additional_modules:['Use same choices'],hr_sampler_name:pl.sampler_name,hr_scheduler:pl.scheduler});
   if(P.cn)pl.alwayson_scripts.controlnet={args:[{enabled:true,module:C.cnMod,model:sdCnModel(),weight:P.cn[0],guidance_start:P.cn[1],guidance_end:P.cn[2],pixel_perfect:true,resize_mode:'Crop and Resize',control_mode:'Balanced',image:b64}]};
-  if(ad.on)pl.alwayson_scripts.ADetailer={args:[true,false,{ad_model:C.adModel,ad_prompt:f.adPos,ad_negative_prompt:f.adNeg,ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:ad.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES}]};
+  if(ad.on)pl.alwayson_scripts.ADetailer={args:[true,false,{ad_model:C.adModel,ad_prompt:f.adPos,ad_negative_prompt:f.adNeg,ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:ad.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES},...(C.adModel2?[{ad_model:C.adModel2,ad_prompt:sdAdHand().pos,ad_negative_prompt:sdAdHand().neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32}]:[])]};  // §194 1st 얼굴 · 2nd 손
   return pl}
 const pngSize=u8=>u8.length>24&&u8[1]===80?[(u8[16]<<24|u8[17]<<16|u8[18]<<8|u8[19])>>>0,(u8[20]<<24|u8[21]<<16|u8[22]<<8|u8[23])>>>0]:[0,0];
 async function sdGen(i){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),src=P.id==='merge'?dImg(i,'final'):dImg(i,'sketch');
@@ -529,7 +531,7 @@ const dwDet=(key,sum,body,open)=>`<details class="dw-det" data-dwdet="${esc(key)
 function sdGuide(){const row=p=>`<tr><td><b>${p.no} ${p.name}</b></td><td>${SD_TAB[p.tab]}</td><td>${p.cnR||'—'}</td><td>${p.dnR||(p.dn!=null?p.dn:p.hires?'— (Hires '+SDCOM.hrDn+')':'—')}</td><td>${p.ad?'켬':'끔'}</td></tr>`;
   return `<div class="dw-guide"><h5>방식 나누기</h5><ul><li><b>방식 A · txt2img + ControlNet</b> — 얼굴이 큰 컷. 초벌의 얼굴은 버리고 구도만 빌려 SD가 새로 그림</li><li><b>방식 B · img2img + 높은 디노이즈 + ControlNet</b> — 반신~전신. 의상·배경·색감은 살리고 그림체를 크게 바꿈, 구도는 ControlNet이 붙잡음</li><li>낮은 디노이즈만으로는 그림체가 거의 안 바뀌고, 높은 디노이즈만 주면 구도가 무너짐</li></ul>
     <h5>경우의 수</h5><div class="dw-tblw"><table class="dw-tbl"><thead><tr><th>프리셋</th><th>탭</th><th>ControlNet (Weight / 구간)</th><th>디노이즈</th><th>ADetailer</th></tr></thead><tbody>${SDP.map(row).join('')}</tbody></table></div>
-    <h5>ADetailer</h5><ul><li>켜기: 얼굴이 작은 컷, 인물 여러 명, 방식 B 뒤 얼굴 한 번 더</li><li>끄기: 이미 잘 나온 클로즈업, 뒷모습·옆모습, 손이 얼굴에 닿는 컷(턱 괴기·쉿)</li><li>얼굴이 너무 바뀜 → 디노이즈 내리기 · 엉뚱한 곳을 잡음 → confidence 올리기 · 못 찾음 → 내리기</li></ul>
+    <h5>ADetailer</h5><ul><li>기본 켬 — 1st 얼굴(face_yolov8n.pt) · 2nd 손(hand_yolov8n.pt). 모델·confidence·손 프롬프트는 「공통 설정」에서, 2nd 모델 칸을 비우면 얼굴만</li><li>끄기: 이미 잘 나온 클로즈업, 뒷모습·옆모습, 손이 얼굴에 닿는 컷(턱 괴기·쉿)</li><li>얼굴이 너무 바뀜 → 디노이즈 내리기 · 엉뚱한 곳을 잡음 → confidence 올리기 · 못 찾음 → 내리기</li></ul>
     <h5>Detail Daemon</h5><ul><li>밋밋할 때·화려한 의상·배경 컷은 켬, 깔끔한 웹툰풍·피부가 지글거릴 때는 Detail Amount를 0 가까이</li><li>Active를 체크해야 작동 · 낮은 디노이즈 img2img에서는 효과가 거의 없음</li></ul>
     <h5>Hires. fix</h5><ul><li>R-ESRGAN 4x+ Anime6B · 1.2배 · 디노이즈 0.3 — 외곽선이 진하고 애니메이션 느낌이 강하면 Lanczos · 디노이즈 0.35</li></ul>
     <h5>비교표 뽑기</h5><ul><li>Script → X/Y/Z plot · Seed 고정(♻️) · X type을 Denoising, 값 0.3, 0.35, 0.4, 0.5 · 끝나면 Script를 None으로</li></ul>
@@ -567,6 +569,8 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     <label class="dw-comt"><span>공통 네거티브 <small>캐릭터 네거티브가 비었을 때 써요 · 포지티브에 있는 태그는 자동으로 빼요</small></span><textarea rows="6" data-sdcom="neg" spellcheck="false">${esc(C.neg)}</textarea></label>
     <label class="dw-comt"><span>ADetailer 네거티브 <small>컷 소품은 (소품:1.4)로 자동 추가</small></span><textarea rows="3" data-sdcom="adNeg" spellcheck="false">${esc(C.adNeg)}</textarea></label>
     <label class="dw-comt"><span>ADetailer · 인페인트 그림체 꼬리</span><textarea rows="2" data-sdcom="adTail" spellcheck="false">${esc(C.adTail)}</textarea></label>
+    <label class="dw-comt"><span>ADetailer 2nd(손) 포지티브 <small>${esc(C.adModel2||'2nd 끔')} · 그림체 꼬리가 뒤에 붙어요</small></span><textarea rows="2" data-sdcom="adHand" spellcheck="false">${esc(C.adHand)}</textarea></label>
+    <label class="dw-comt"><span>ADetailer 2nd(손) 네거티브</span><textarea rows="2" data-sdcom="adHandNeg" spellcheck="false">${esc(C.adHandNeg)}</textarea></label>
     <p class="dw-note">체크포인트·VAE는 붙여 넣기로 바꾸지 않아요(모델을 다시 불러와서) — WebUI에서 맞는지 눈으로 확인하세요. <button type="button" class="link" data-sdcomreset>기본값으로</button></p>`;
   const base=`<p class="dw-note">쓰던 WebUI 프롬프트(로라 · 외형 · BREAK 옷 묶음)와 네거티브를 그대로 붙여 넣으세요. 컷마다 자세·표정·시선·화면 범위·바탕만 바꿔 끼워요. 끼울 자리는 <code>{자세}</code>(컷 태그 전부) 또는 <code>{구도}</code> · <code>{표정}</code> · <code>{의상}</code>으로 나눠 적어도 돼요.</p>
     ${names.map(nm=>`<div class="dw-base"><b>${esc(nm)}${Object.entries(SDK().kit||{}).map(([k,K])=>SDBASE[nm]?.kit===k?`<small class="dw-kiton">${esc(K.name)} 블록${SDBASE[nm].own?' · 직접 고침':' · 영역별 고정'}</small>${SDBASE[nm].own?`<button type="button" class="link" data-sdkitfix="${esc(nm)}" title="적은 글을 버리고 블록 영역 순서로 다시 고정해요">영역 고정으로</button>`:`<button type="button" class="link" data-sdkitown="${esc(nm)}" title="고정된 글을 복사해 직접 고쳐요 · 구도·표정 블록은 그대로">직접 고치기</button>`}`:`<button type="button" class="link dw-kitbtn" data-sdkit="${esc(nm)}" data-kit="${k}" title="공통 앞 + {구도} + {표정} + 얼굴 + {의상} + 공통 뒤 블록으로 채워요 · 컷마다 구도·표정·의상만 바뀌어요">${esc(K.name)} 블록으로 채우기</button>`).join('')}</b>${sdBaseOf(nm).fixed?sdPosRows(kitOf(nm),null):`<textarea data-sdbase="${esc(nm)}" data-f="pos" spellcheck="false" placeholder="포지티브 (로라·외형·옷·화질)" rows="4">${esc(sdBaseOf(nm).pos||'')}</textarea>`}<textarea data-sdbase="${esc(nm)}" data-f="neg" spellcheck="false" placeholder="네거티브 (비우면 공통 네거티브)"${sdBaseOf(nm).fixed?' readonly rows="8"':' rows="2"'}>${esc(sdBaseOf(nm).neg||'')}</textarea></div>`).join('')||'<p class="empty">이 씬에 나오는 인물이 없어요</p>'}`;
