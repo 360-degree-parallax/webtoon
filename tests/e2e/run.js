@@ -209,7 +209,7 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
   await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}\n@준 "누구?"', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; showView('layout'); });
   await p.click('#conti [data-cttab="draw"]'); await p.waitForSelector('#conti .dcard');
   assert(await ev(() => CT_TAB === 'draw' && localStorage.getItem('rough-ct-tab') === 'draw' && document.querySelectorAll('#conti .dcard').length === 2), '그림 작업 탭 · 기억');
-  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|sketch"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !document.querySelector('#conti [data-dwdraft],#conti [data-dwall],#conti .dw-nadj,#conti [data-dwstr]') && document.querySelectorAll('#conti .dcard[data-ct="0"] .dw-slot').length === 2), '① 스케치 · ③ SD 마감 두 칸만(§192 GPT 초안 없음)');
+  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|sketch"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !document.querySelector('#conti [data-dwdraft],#conti [data-dwall],#conti .dw-nadj,#conti [data-dwstr]') && document.querySelectorAll('#conti .dcard[data-ct="0"] .dw-slot').length === 2), '① 레퍼런스 · ③ SD 마감 두 칸만(§192 GPT 초안 없음)');
   assert(await ev(() => document.querySelector('#conti .dcard[data-ct="0"] [data-dslot="0|sketch"]').classList.contains('dw-next')), '스케치 칸이 비어 있고 다음 단계로 표시');
   await ev(() => { const sid = SCENES[SCUR].id; IMG.rough[roughId(sid, 1)] = { id: roughId(sid, 1), kind: 'rough', idx: 1, src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' }; renderConti(); });
   assert(await ev(() => !IMG.sketch[sketchId(SCENES[SCUR].id, 1)] && !!document.querySelector('#conti [data-dwrough="1"]')), '러프 그림이 있어도 스케치는 비어 있고 「러프 그림 쓰기」만');
@@ -262,11 +262,10 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
   // 색이 있는 그림 → ① 레퍼런스(바탕 그림 · img2img) · 스케치/레퍼런스 버튼
   await ev(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 1200; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 600, 1200); gr.addColorStop(0, '#9ad'); gr.addColorStop(0.5, '#c9e'); gr.addColorStop(1, '#7c6'); g.fillStyle = gr; g.fillRect(0, 0, 600, 1200); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 'ref.png', { type: 'image/png' }), '0|sketch'); });
   await p.waitForTimeout(300);
-  const rf = await ev(() => ({ color: IMG.sketch[sketchId(SCENES[SCUR].id, 0)].color, mode: refMode(0), label: document.querySelector('#conti .dcard[data-ct="0"] .dw-slot .dw-cap b').textContent, on: document.querySelector('#conti [data-dwref="0"][data-v="ref"]').getAttribute('aria-pressed'), body: (setSdp(0, 'body'), sdpOf(naiCuts()[0]).tab) }));
+  const rf = await ev(() => ({ color: IMG.sketch[sketchId(SCENES[SCUR].id, 0)].color, mode: refMode(0), label: document.querySelector('#conti .dcard[data-ct="0"] .dw-slot .dw-cap b').textContent, on: !document.querySelector('#conti [data-dwref]') && document.querySelector('#conti .dcard[data-ct="0"] .dw-mode').textContent, body: (setSdp(0, 'body'), sdpOf(naiCuts()[0]).tab) }));
   await ev(() => { setSdp(0, ''); renderConti(); });
-  assert(sent.length === 0 && rf.color === true && rf.mode === 'ref' && rf.label === '① 레퍼런스' && rf.on === 'true' && rf.body === 'img2img', '색이 있는 그림 → 레퍼런스 · ③은 img2img ' + JSON.stringify(rf));
-  await p.click('#conti [data-dwref="0"][data-v="sketch"]'); await p.waitForTimeout(200);
-  assert(await ev(() => refMode(0) === 'sketch' && (setSdp(0, 'body'), sdpOf(naiCuts()[0]).tab) === 'txt2img'), '스케치로 바꾸면 txt2img + ControlNet');
+  assert(sent.length === 0 && rf.color === true && rf.mode === 'ref' && rf.label === '① 레퍼런스' && rf.on === '색 그림 · 바탕 그림으로' && rf.body === 'img2img', '색이 있는 그림 → 레퍼런스(§195 이름은 늘 「① 레퍼런스」 · 버튼 없이 자동) · ③은 img2img ' + JSON.stringify(rf));
+  assert(await ev(() => { IMG.sketch[sketchId(SCENES[SCUR].id, 0)].color = false; renderConti(); const r = refMode(0) === 'sketch' && (setSdp(0, 'body'), sdpOf(naiCuts()[0]).tab) === 'txt2img' && document.querySelector('#conti .dcard[data-ct="0"] .dw-cap b').textContent === '① 레퍼런스'; IMG.sketch[sketchId(SCENES[SCUR].id, 0)].color = true; return r; }), '선화 레퍼런스면 txt2img + ControlNet(이름은 그대로 ① 레퍼런스)');
   await ev(() => { setSdEdit(0, 'dwref', null); setSdp(0, ''); renderConti(); });
   // SD WebUI API: 연결 확인 → SD로 생성(txt2img 방식 A: 초벌 = ControlNet 이미지, Hires) → ③에 원본 PNG
   const sdReq = [];
