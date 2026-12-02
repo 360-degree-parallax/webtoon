@@ -1627,3 +1627,12 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-apirow{display:flex;gap:8px}#conti .dw-apirow input{flex:1;min-width:0;box-sizing:border-box;height:40px;padding:0 12px;border:0;border-radius:10px;background:var(--tg1);color:var(--tg9);font:14px var(--font)}#conti .dw-apirow .tpill{height:40px;white-space:nowrap}
 #conti .dw-ai .tpill{height:32px;font-size:13.5px;padding:0 12px;margin-left:6px}
 #conti .tpill.ct-up{height:28px;font-size:12.5px;padding:0 10px;white-space:nowrap}
+/* 진행바(§178) — 컷 그림 칸 아래 SD %·남은 시간 / NovelAI 움직이는 막대 / 「모든 컷」 k/n컷 */
+#conti .dw-pbar{display:flex;align-items:center;gap:8px;width:100%;margin:2px 0 4px}#conti .dw-pbar .ct-prog{height:6px}#conti .dw-pbar>span{font-size:12px;font-weight:600;color:var(--tg7);white-space:nowrap;font-variant-numeric:tabular-nums}
+#conti .dw-indet i{width:35%;animation:dwindet 1.2s ease-in-out infinite}@keyframes dwindet{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+#conti .dw-allbar{margin:10px 0 0}#conti .dw-allbar>b{font-size:13px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){#conti .dw-indet i{animation:none;width:100%;opacity:.5}}
+/* SD 마감 상세 설정(§179) — 컷마다 바꾸는 값 */
+#conti .dw-sets{margin:12px 0;padding:14px 16px;border-radius:14px;background:var(--tg05)}#conti .dw-setsh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin-bottom:10px}#conti .dw-setsh b{font-size:14px}#conti .dw-setsh small{font-size:12px;color:var(--tg5)}#conti .dw-setsh .link{margin-left:auto;font-size:12px}
+#conti .dw-setg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}#conti .dw-set{display:flex;flex-direction:column;gap:4px;min-width:0}#conti .dw-set>span{font-size:12px;font-weight:600;color:var(--tg7)}#conti .dw-set>b{font-size:14px;padding:6px 0}#conti .dw-set>small{font-size:11px;color:var(--tg5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#conti .dw-set input,#conti .dw-set select{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--tg2);border-radius:8px;background:var(--tcard);color:inherit;font:inherit;font-size:14px;font-variant-numeric:tabular-nums}#conti .dw-set.on input,#conti .dw-set.on select{border-color:var(--tb);box-shadow:0 0 0 1px var(--tb)}#conti .dw-set.on>span{color:var(--tb)}
