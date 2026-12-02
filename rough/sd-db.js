@@ -75,19 +75,20 @@ window.SD_DB = {
     ['기본값', 'Spaces, Checkpoint Merger, Settings, Extensions', '평소엔 안 건드림', ''],
   ],
 
-  // ④ 은휘 프롬프트 — 공통 + 얼굴 + 표정 + 의상 + 구도 블록을 이어 붙임. 컷마다 표정·구도만 바뀜
+  // ④ 은휘 프롬프트 — 공통 + 얼굴 + 표정 + 의상 블록을 이어 붙임(구도 블록은 §186에 없앰)
   kit: {
     eunhwi: {
       name: '은휘',
       hires: { up: 'R-ESRGAN 4x+ Anime6B', scale: 1.2, dn: 0.3, alt: '외곽선이 진하고 애니메이션 느낌이 강하면 Lanczos / 디노이즈 0.35' },
       adetailer: 'face_yolov8n.pt / 0.35~0.45 / confidence 0.6 / top k 1',
       rules: ['얼굴 관련 가중치는 1.2 이하', '문제 하나에 하나만 조절', '안 되면 그 부분만 인페인트', '얼굴 태그를 1.3 이상으로 여러 개 동시에 넣으면 얼굴 균형이 깨짐 — 태그를 더하기보다 기본형으로 돌아오기'],
-      // 영역별 고정 포지티브(§183 · §185 작가 기본 프롬 정리본) — 앞 → 구도 → 머리·눈·체형 → 표정 → 의상 → 소품 → 배경·조명 → 그림체. {자리}만 컷마다, null은 빈 줄
+      // 영역별 고정 포지티브(§183 · §185 작가 기본 프롬 정리본) — 앞 → 구도(화면·동작) → 머리·눈·체형 → 표정 → 의상 → 소품 → 배경·조명 → 그림체. {자리}만 컷마다, null은 빈 줄
       sections: [
         ['LoRA', '<lora:checkpoint-e22_s286:0.6> <lora:checkpoint-e32_s352:0.2>'],
         ['인물', '1boy, male focus, solo, handsome, (mature male:1.1)'],
         null,
-        ['구도', '{구도}'],
+        ['화면', '{화면}'],
+        ['동작', '{동작}'],
         null,
         ['머리', '(short hair:1.2), white hair, (messy hair:1.1), curtained hair'],
         ['눈', '(yellow eyes:1.2), (slit pupils:0.6), thin eyelashes, natural eyes'],
@@ -168,7 +169,7 @@ window.SD_DB = {
         ['소매가 셔츠처럼 나올 때', '', '(shirt cuff:1.4), (dress shirt:1.3), (button:1.3), cufflinks, (tight sleeve:1.3), fitted sleeve, (suit:1.2), jacket, rolled up sleeves', ''],
       ],
 
-      // 인물 네거티브(작가 고정 · §185 정리본) — 의상 → 표정·구도 → 눈·화장 → 얼굴·체형 → 장신구 → 배경 → 조명 → 그림체 → 품질. 구도·표정 블록의 상황별 줄만 맨 앞에 더함
+      // 인물 네거티브(작가 고정 · §185 정리본) — 의상 → 표정·구도 → 눈·화장 → 얼굴·체형 → 장신구 → 배경 → 조명 → 그림체 → 품질. 표정 블록의 상황별 줄만 맨 앞에 더함
       neg: '(closed robe:1.3), covered chest, (kimono:1.3), japanese clothes, crossed collar, leather belt, corset, obi,\n(yellow collar:1.4), yellow trim, (bow:1.4), (ribbon:1.3), sash bow,\n\n(evil smile:1.2), (fang:1.3), (lower teeth:1.2), expressionless,\n\n(white eyelashes:1.3), colored eyelashes, pale eyelashes, (eyeliner:1.2), (smoky eyes:1.2), makeup, lipstick, (glossy lips:1.2),\n(constricted pupils:1.2), green eyes, multicolored eyes, heterochromia,\n\n(beard:1.4), (facial hair:1.4), stubble, facial mark, mole, tears, blush,\nskinny, (long neck:1.1), gaunt, (large pectorals:1.2), bara, shiny skin, (sweat:1.2),\nbaby face, child, teenager, pink hair, grey hair, brown hair, dark skin, tan,\n\n(earrings:1.3), jewelry, necklace, choker, bracelet, hair ornament, headwear,\n\n(lavender (flower):1.4), flower, petals, (particles:1.3), sparkle,\nblack background, dark background, gradient background, (circle:1.2), halo, scenery,\n\n(shadow on face:1.1), (dramatic lighting:1.2), harsh shadows, chiaroscuro, rim light, backlighting,\n(overexposed:1.3), (washed out:1.3), (low contrast:1.2), blown highlights,\n\n(thick outlines:1.3), (black outlines:1.3), (cel shading:1.2),\npainting, sketch, crayon, graphite, (realistic:1.2), photorealistic, photo, 3d, traditional media,\nwatercolor (medium), brush strokes, rough lines, messy lines, canvas texture, impasto, oil painting (medium), acrylic paint (medium), rough,\n\n(text:1.4), (speech bubble:1.4), letters, signature, watermark, username,\nnsfw, deformed, mutated, ugly, disfigured, lowres, bad anatomy, (bad hands:1.3), extra digit, fewer digits, fused fingers,\nvery displeasing, (worst quality, bad quality:1.2), jpeg artifacts, bad ai-generated',
       adPos: '1boy, handsome, mature male, face, {구도}, white hair, (yellow eyes:1.2), (slit pupils:0.6), {표정}, soft color, soft lining, (thin lineart:1.1), masterpiece, best quality',
       adNeg: '(eyeliner:1.2), (smoky eyes:1.2), makeup, (glossy lips:1.2), (white eyelashes:1.3), (fang:1.3), (evil smile:1.2), expressionless, (constricted pupils:1.2), green eyes, multicolored eyes, heterochromia, (shadow on face:1.1), (branch:1.4), (flower:1.4), facial mark, mole, realistic, lowres',
@@ -182,21 +183,6 @@ window.SD_DB = {
     white: { label: '하얗게 뜸', posRemove: ['even lighting'], negRemove: ['high contrast'], posAdd: ['(soft shadows:1.1)', '(defined shading:1.1)'], negAdd: ['(overexposed:1.3)', '(washed out:1.3)', '(low contrast:1.2)', 'blown highlights'], reweight: { 'shadow on face': 1.1 }, note: 'even lighting과 네거티브 high contrast를 빼고, shadow on face는 1.1로, (soft shadows:1.1)·(defined shading:1.1)을 넣고 네거티브에 overexposed·washed out·low contrast·blown highlights' },
     vivid: { label: '색이 쨍함', negRemove: ['overexposed', 'washed out', 'low contrast', 'blown highlights', 'cel shading'], posRemove: ['defined shading', 'colored lineart'], reweight: { 'vibrant colors': 0.3 }, note: '네거티브의 overexposed·washed out·low contrast·blown highlights·cel shading을 빼고 포지티브의 (defined shading:1.1)·(colored lineart:1.1)을 뺌. vibrant colors는 0.3 이하' },
   },
-
-  // 구도별 블록 — 표정 블록 앞에. 크기는 초안 비율, SDXL은 64의 배수
-  comp: [
-    { id: 'front', label: '정면 상반신 (기준 A)', pos: 'upper body, portrait, (straight-on:1.4), (facing viewer:1.3), looking at viewer, symmetrical face, head straight, shoulders level', neg: '(from side:1.4), (profile:1.4), (three-quarter view:1.4), (head tilt:1.4), looking away', note: '조명은 (front lighting:1.3), (even lighting:1.3), (evenly lit face:1.2)' },
-    { id: 'face', label: '얼굴 클로즈업', pos: 'portrait, close-up, head tilt, looking at viewer', neg: '(long face:1.2), (long chin:1.2), shadow over eyes', note: 'txt2img로. img2img는 초안 얼굴형이 따라옴' },
-    { id: 'profile', label: '옆모습', pos: '(profile:1.2), from side, looking down', neg: '(two eyes visible:1.2), extra eyes, front view', note: 'ADetailer 끄기. 반대쪽 눈을 그리기 쉬움', adOff: true },
-    { id: 'below', label: '올려다보기 (아래에서)', pos: '(from below:1.1), looking down at viewer', neg: '(lighting from below:1.3), (shadow on face:1.3)', note: '초안 얼굴 그림자를 밝게 칠하기. 안 그러면 공포 조명' },
-    { id: 'lookup', label: '위를 올려다봄', pos: 'looking up, (half-closed eyes:0.6)', neg: '', note: '' },
-    { id: 'arms', label: '팔짱', pos: 'upper body, crossed arms, head tilt, looking at viewer', neg: 'extra arms', note: 'txt2img + ControlNet 0.55 / 0~0.45' },
-    { id: 'reach', label: '손 뻗기 (원근)', pos: 'reaching towards viewer, outstretched arm, foreshortening', neg: '(bad hands:1.3), (extra fingers:1.3), (fused fingers:1.3)', note: 'img2img, ControlNet 0.8 / 0~0.6 · 소품 태그를 같이' },
-    { id: 'table', label: '탁자에 기대기', pos: 'upper body, leaning forward, (leaning on table:1.1), arms on table, looking to the side, from side', neg: '', note: '초안에 탁자를 대충 칠해서 넣기' },
-    { id: 'ledge', label: '난간에 걸터앉기', pos: 'sitting on ledge, crossed legs, ankle on knee, hand on ledge, looking up, looking away', neg: 'architecture, railing, fence, concrete, cracked', note: '인물만 뽑고 난간은 합성' },
-    { id: 'hand', label: '손 클로즈업', pos: '(hand focus:1.3), close-up, (out of frame:1.1), no face, male hand, slender fingers, long fingers, pale skin', neg: '(face:1.3), head, eyes, upper body, (feminine hand:1.2), (nail polish:1.3), ring', note: 'ADetailer 끄기', adOff: true },
-    { id: 'chin', label: '앉아서 턱 괴기', pos: '(sitting:1.2), (knee up:1.2), (hand on own chin:1.3), (hand on own knee:1.1), (cowboy shot:1.2)', neg: '', note: 'ADetailer 끄기(손이 얼굴에 닿는 포즈). (space above head)는 인물이 작아지니 머리가 잘릴 때만', adOff: true },
-  ],
 
   // 소품 태그 — [이름, 포지티브, 네거티브, 메모]
   props: [

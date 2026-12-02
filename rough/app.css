@@ -1667,3 +1667,13 @@ body.rimp-on .toast{z-index:2147483600}
 /* §182 생성 후 2배 키우기 줄 */
 #conti .tds-up2{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:8px;border-top:1px dashed var(--tg2)}
 #conti .tds-adp{margin-top:8px;font-size:12px;color:var(--tg7)}#conti .tds-adp summary{cursor:pointer;color:var(--tg5)}#conti .tds-adp p{margin:2px 0 6px;padding:6px 8px;border-radius:8px;background:var(--tg05);word-break:break-word}
+
+/* §186 포지티브 영역 표 — 고정 / 컷마다 */
+#conti .sd-rows{display:grid;gap:2px;margin:6px 0 10px;font-size:12px}
+#conti .sd-row{display:grid;grid-template-columns:52px 52px 1fr;gap:8px;align-items:start;padding:5px 8px;border-radius:8px;background:var(--tg05)}
+#conti .sd-row.var{background:var(--tb50)}
+#conti .sd-rl{font-weight:700;color:var(--tg9)}
+#conti .sd-rb{justify-self:start;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;background:var(--tg2);color:var(--tg7)}
+#conti .sd-row.var .sd-rb{background:var(--tb);color:#fff}
+#conti .sd-rv{color:var(--tg7);word-break:break-word;white-space:pre-wrap}
+#conti .sd-rv i{color:var(--tg5);font-style:normal}
