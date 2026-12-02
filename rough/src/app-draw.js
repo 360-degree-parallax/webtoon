@@ -75,9 +75,12 @@ const kitOf=name=>{const k=SDBASE[name]?.kit;return k&&SDK().kit?.[k]||null};
 // 영역별 고정(§183): 블록 인물은 저장한 글 대신 늘 블록의 영역 순서(sections) 그대로 + 블록 네거티브 · 「직접 고치기」(own)면 저장한 글
 const kitTpl=K=>K.sections?K.sections.map(s=>s?`${s[1]},`:'').join('\n'):`${K.front},\n{구도}, {표정},\n${K.face},\n{의상},\n${K.back}`;
 // §186 영역 표: 고정(블록 글 그대로) · 컷마다(화면·동작·표정·의상·소품·배경) — slots가 없으면 무엇이 들어가는지 설명
-const SD_SLOT_DESC={화면:'화면 범위 · 앵글 (컷 글) — 예: cowboy shot, straight-on, eye level',동작:'동작 · 시선 (컷 글) — 예: reaching towards viewer, outstretched arm',표정:'표정 블록(컷 감정) · 없으면 감정 태그',의상:'상반신 · 허리까지 보이면 바지·허리띠 추가 · 전신은 전신 블록',소품:'보이는 소품이 있을 때만',배경:'장소 · 없으면 white background, simple background',구도:'화면 범위 · 앵글 · 동작 · 시선 (컷 글)'};
-function sdPosRows(K,slots){return `<div class="sd-rows" role="table" aria-label="포지티브 영역">${K.sections.map(s=>{if(!s)return '';const m=String(s[1]).match(/^\{(.+)\}$/),k=m?.[1],v=k?(slots?slots[k]:''):s[1];
-  return `<div class="sd-row${k?' var':''}" role="row"><span class="sd-rl" role="cell">${esc(s[0])}</span><span class="sd-rb" role="cell">${k?'컷마다':'고정'}</span><span class="sd-rv" role="cell">${k?(slots?(v?esc(v):'<i>없음 · 이 줄은 빠져요</i>'):`<i>${esc(SD_SLOT_DESC[k]||'')}</i>`):esc(v)}</span></div>`}).join('')}</div>`}
+const SD_SLOT_DESC={화면:'화면 범위 · 앵글 (컷 글) — 예: cowboy shot, straight-on, eye level',동작:'동작 · 시선 (컷 글) · 소품 칸이 없으면 보이는 소품도 — 예: reaching towards viewer, outstretched arm',표정:'표정 블록(컷 감정) · 없으면 감정 태그',의상:'상반신 · 허리까지 보이면 바지·허리띠 추가 · 전신은 전신 블록',소품:'보이는 소품이 있을 때만',배경:'장소 · 없으면 white background, simple background',구도:'화면 범위 · 앵글 · 동작 · 시선 (컷 글)'};
+// §188 i(컷 번호)를 주면 영역마다 「추가」 칸 — 적은 태그는 그 영역 끝에 붙음(이 컷만)
+function sdPosRows(K,slots,i){const add=i!=null?sdAddOf(i):{};return `<div class="sd-rows" role="table" aria-label="포지티브 영역">${K.sections.map(s=>{if(!s)return '';const m=String(s[1]).match(/^\{(.+)\}$/),k=m?.[1],v=k?(slots?slots[k]:''):s[1];
+  return `<div class="sd-row${k?' var':''}" role="row"><span class="sd-rl" role="cell">${esc(s[0])}</span><span class="sd-rb" role="cell">${k?'컷마다':'고정'}</span><span class="sd-rv" role="cell">${k?(slots?(v?esc(v):'<i>없음 · 이 줄은 빠져요</i>'):`<i>${esc(SD_SLOT_DESC[k]||'')}</i>`):esc(v)}${i!=null?`<input type="text" class="sd-add${add[s[0]]?' on':''}" data-sdadd="${i}" data-k="${esc(s[0])}" value="${esc(add[s[0]]||'')}" placeholder="+ 추가 (이 컷만 · ${esc(s[0])} 끝에 붙어요)" aria-label="${esc(s[0])}에 추가할 태그" spellcheck="false">`:''}</span></div>`}).join('')}</div>`}
+// 컷별 영역 추가 태그 {영역 이름: '태그, 태그'} — 앞뒤 쉼표는 정리
+function sdAddOf(i){const a=sdEdit(i,'sdadd')||{},o={};for(const k in a){const v=String(a[k]||'').trim().replace(/^,+|,+$/g,'').trim();if(v)o[k]=v}return o}
 const sdBaseOf=nm=>{const B=SDBASE[nm]||{},K=kitOf(nm);return K&&!B.own?{...B,pos:kitTpl(K),neg:K.neg,fixed:true}:B};
 const anyKit=()=>Object.values(SDBASE).map(b=>b&&b.kit&&SDK().kit?.[b.kit]).find(Boolean)||null;
 const sdEdit=(i,f)=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.[f]??null};
@@ -116,11 +119,16 @@ function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who|
       const full=T.frame.includes('full body')||/full body/.test(C?.pos||''),cow=T.frame.includes('cowboy shot')||/cowboy shot/.test(C?.pos||'');
       const wear=K?.costume?(full?K.costume.full:cow?`${K.costume.upper}, ${K.costume.waist}`:K.costume.upper):'';
       slots={화면:scr,동작:act,표정:uniqTags(exprTags).join(', '),의상:wear,소품:uniqTags(T.props).join(', '),배경:T.bg.join(', ')};  // 장소가 없으면 white background, simple background
-      pos=B.pos.replace(/\{자세\}|\{구도\}/g,comp);for(const k in slots)pos=pos.replace(new RegExp(`\\{${k}\\}`,'g'),slots[k]);
-      pos=pos.split('\n').filter(l=>!/^\s*,\s*$/.test(l)).join('\n');  // 빈 자리 줄(소품 없음 등)은 뺌
-      const seen=new Set(),dd=t=>{const n=sdName(t);if((many&&n==='solo')||(sitting&&/^(tall|long legs)$/.test(n))||seen.has(n))return null;seen.add(n);return t};  // 블록끼리 겹친 태그는 앞의 것만
-      // §186 고정 블록은 칸만 채우고 그대로(겹친 태그 지우기 등 가공 없음)
-      pos=B.fixed?pos.replace(/\n{3,}/g,'\n\n').trim():pos.split('\n').map(l=>{if(!l.trim())return '';const r=sdMapTags(l,dd).trim();return r?(/,\s*$/.test(l)?`${r},`:r):null}).filter(l=>l!=null).join('\n').replace(/\n{3,}/g,'\n\n').trim();  // 줄(영역)·빈 줄 그대로
+      if(B.fixed&&K?.sections){  // §186 고정 블록은 칸만 채우고 그대로(겹친 태그 지우기 등 가공 없음) · §188 영역 끝에 컷별 「추가」
+        const add=sdAddOf(x.i);
+        pos=K.sections.map(s=>{if(!s)return '';const m=String(s[1]).match(/^\{(.+)\}$/),v=String((m?slots[m[1]]:s[1])||'').replace(/,\s*$/,'');const l=[v,add[s[0]]].filter(Boolean).join(', ');return l?`${l},`:null})
+          .filter(l=>l!=null).join('\n').replace(/\n{3,}/g,'\n\n').trim();  // 빈 자리 줄(소품 없음 등)은 뺌
+      }else{
+        pos=B.pos.replace(/\{자세\}|\{구도\}/g,comp);for(const k in slots)pos=pos.replace(new RegExp(`\\{${k}\\}`,'g'),slots[k]);
+        pos=pos.split('\n').filter(l=>!/^\s*,\s*$/.test(l)).join('\n');  // 빈 자리 줄(소품 없음 등)은 뺌
+        const seen=new Set(),dd=t=>{const n=sdName(t);if((many&&n==='solo')||(sitting&&/^(tall|long legs)$/.test(n))||seen.has(n))return null;seen.add(n);return t};  // 블록끼리 겹친 태그는 앞의 것만
+        pos=pos.split('\n').map(l=>{if(!l.trim())return '';const r=sdMapTags(l,dd).trim();return r?(/,\s*$/.test(l)?`${r},`:r):null}).filter(l=>l!=null).join('\n').replace(/\n{3,}/g,'\n\n').trim();  // 줄(영역)·빈 줄 그대로
+      }
       if(C)note.push(`구도 블록 「${C.label}」${C.note?` — ${C.note}`:''}`);if(E)note.push(`표정 블록 「${E.label}」${E.note?` — ${E.note}`:''}`);
     }else if(/\{자세\}/.test(B.pos))pos=B.pos.replace(/\{자세\}/g,cut.join(', '));
     else{const first=clean(parts[0]);pos=[[...first,...cut].join(', '),...parts.slice(1).map(s=>clean(s).join(', '))].filter(Boolean).join('\nBREAK\n')}
@@ -556,7 +564,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
         <p class="dw-why">${esc(P.when)}${ad.why?` · ADetailer: ${esc(ad.why)}`:''}</p>
         <ol class="dw-todo">${sdTodo(x,P,ad).map(t=>`<li>${t}</li>`).join('')}</ol>
         ${f.note.map(t=>`<p class="ct-refs">${esc(t)}</p>`).join('')}
-        ${dwDet(pk,'<b>프롬프트 보기 · 수정</b><span>포지티브 · 네거티브 · ADetailer</span>',`${f.fixed&&f.K?.sections?sdPosRows(f.K,f.slots):''}${gptBlk('포지티브',f.pos,own?`${i}|sdpos`:'')}${gptBlk('네거티브',f.neg,own?`${i}|sdneg`:'')}${gptBlk(`ADetailer 포지티브 <small>${ad.on?'설정 복사에 들어가요':'이 프리셋은 ADetailer 끔'}</small>`,f.adPos,`${i}|sdad`)}${gptBlk('ADetailer 네거티브',f.adNeg)}`,peIn)}
+        ${dwDet(pk,'<b>프롬프트 보기 · 수정</b><span>포지티브 · 네거티브 · ADetailer</span>',`${f.fixed&&f.K?.sections?sdPosRows(f.K,f.slots,i):''}${gptBlk('포지티브',f.pos,own?`${i}|sdpos`:'')}${gptBlk('네거티브',f.neg,own?`${i}|sdneg`:'')}${gptBlk(`ADetailer 포지티브 <small>${ad.on?'설정 복사에 들어가요':'이 프리셋은 ADetailer 끔'}</small>`,f.adPos,`${i}|sdad`)}${gptBlk('ADetailer 네거티브',f.adNeg)}`,peIn)}
         ${(()=>{const B=sdpBase(x),kd=sdTipKind(P),adj=sdEdit(i,'sdcnw')!=null||sdEdit(i,'sddn')!=null,busy=SD_BUSY.has(i);
           const now=[P.cn?`Weight <b>${P.cn[0]}</b>${P.cn[0]!==B.cn[0]?` <small>(프리셋 ${B.cn[0]})</small>`:''}`:'',P.tab!=='txt2img'&&P.dn!=null?`디노이즈 <b>${P.dn}</b>${P.dn!==B.dn?` <small>(프리셋 ${B.dn})</small>`:''}`:''].filter(Boolean).join(' · ');
           const btns=SD_TIPB[kd].map(([sym,lab,f],j)=>{const ok=sdTipOk(P,f);return `<button type="button" class="tpill" data-sdtip="${i}" data-j="${j}"${!ok||busy?' disabled':''} title="${ok?`${esc(sym)} → ${esc(lab)} · 이 컷만 바꾸고 SD가 연결돼 있으면 바로 다시 생성`:'이 프리셋에는 없는 값이에요'}"><span>${esc(sym)}</span> <b>${esc(lab)}</b></button>`}).join('');
@@ -605,6 +613,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
   el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkSketch(t.files);t.value='';return}
+    if(t.matches('[data-sdadd]')){const i=+t.dataset.sdadd,a={...(sdEdit(i,'sdadd')||{})};CT_CUR=i;if(t.value.trim())a[t.dataset.k]=t.value.trim();else delete a[t.dataset.k];setSdEdit(i,'sdadd',Object.keys(a).length?a:null);renderConti();return}
     if(t.matches('[data-sdset],[data-sdrng]')){sdSetSave(+(t.dataset.sdset??t.dataset.sdrng),t.dataset.f,t.value,+t.min,+t.max);return}
     if(t.matches('[data-sdopt]')){const i=+t.dataset.sdopt,v=t.value,f=t.dataset.f;CT_CUR=i;setSdEdit(i,f,v==='__auto'||(/tone$/.test(f)&&!v)?null:v);if(/^nai/.test(f)&&dImg(i,'draft'))DW_ADJ.add(i);renderConti();return}
     if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&dImg(i,'draft')){DW_ADJ.add(i);renderConti()}}

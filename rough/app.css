@@ -1677,6 +1677,9 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .sd-row.var .sd-rb{background:var(--tb);color:#fff}
 #conti .sd-rv{color:var(--tg7);word-break:break-word;white-space:pre-wrap}
 #conti .sd-rv i{color:var(--tg5);font-style:normal}
+#conti .sd-add{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:3px 6px;border:1px dashed var(--tg3);border-radius:6px;background:transparent;font:inherit;font-size:12px;color:var(--tg9)}
+#conti .sd-add:focus{outline:none;border-style:solid;border-color:var(--tb);background:#fff}
+#conti .sd-add.on{border-style:solid;border-color:var(--tb);background:#fff;color:var(--tb)}
 /* §187 SD 진행바 멈추기 */
 #conti .dw-pbar .dw-pstop{margin-left:8px;font-size:12px;color:var(--tg5)}
 #conti .dw-pbar .dw-pstop:hover{color:#e5484d}

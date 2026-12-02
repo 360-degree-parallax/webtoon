@@ -1725,3 +1725,10 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 원인: 진행바가 WebUI 전체 진행률(/sdapi/v1/progress)을 읽음. WebUI에서 다른 생성(작가가 WebUI 화면에서 직접 돌린 4장 배치 등)이 돌면 그 작업 진행률이 보이고, 그게 100%가 되면 내 요청은 아직 줄 서 있는데도 100%에서 멈춘 것처럼 보임. 첫 패스가 끝난 뒤 Hires·ADetailer·그림 전송 동안에도 100%로 서 있었음(§184 전에는 그 순간 500 오류)
 - 요청마다 작업 ID(`force_task_id: task(rough-…)`)를 붙이고 `/internal/progress`로 이 작업만 봄(작가 WebUI에서 지원 확인). 단계: 보내는 중 → 대기 중(앞 작업 기다림 · WebUI 안내 글) → SD n%(99%까지) → 마무리 중(Hires·ADetailer · 그림 받는 중). 대기·마무리는 움직이는 막대. 걸린 시간 표시. `/internal/progress`가 없는 WebUI는 예전처럼 전체 진행률(99%까지)
 - 「멈추기」: 이 작업이 그리는 중이면 WebUI 중단(/sdapi/v1/interrupt — 그 순간 그리는 게 이 작업일 때만), 줄 서 있으면 차례가 와서 시작될 때 중단. 다른 사람 작업은 건드리지 않음
+
+## 188. 은휘 메인 프롬 교체 · 영역별 추가 칸(2026-12-02) 요청: 이 형태의 프롬을 메인으로 · 네거티브 교체 · 블록별로 나눠서 그 위치에 추가할 수 있게
+
+- 영역 순서: LoRA·인물 → 머리·눈·체형 → 표정 → 화면·동작 → 의상 → 배경 → 조명 → 그림체 → 품질. 고정: 인물 `(mature male:1.3)`(handsome 뺌) · 조명 `sunlight, dramatic lighting, dark, low key` + `(cold colors:0.8), (high contrast:0.8)` · 그림체 `webtoon, korean webtoon …, watercolor \(medium\), no text`. 컷마다: 표정·화면·동작·의상·배경. 소품 칸은 없앰(보이는 소품은 동작 줄 끝)
+- 의상: `(lavender hanbok:1.4)` · 허리 `white pants,` + `(yellow sash:1.5), …`(BREAK 뺌). 전신 블록 허리띠도 `(yellow sash:1.5)`
+- 네거티브: 작가 글 그대로 교체(가공 없음)
+- 「프롬프트 보기」 영역 표의 줄마다 「+ 추가」 칸: 적은 태그는 그 영역 끝에 붙음(이 컷만 · `pageEdits[컷].sdadd`)
