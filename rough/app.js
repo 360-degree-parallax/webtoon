@@ -3359,7 +3359,7 @@ const sdpPick=i=>{const k=sdpKey(i);return k<0?null:(SCENES[SCUR].pageEdits||[])
 function setSdp(i,id){const k=sdpKey(i);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(id)ed.sdp=id;else delete ed.sdp;for(const f of SD_PRESET_F)delete ed[f];saveScenes()}
 // 프리셋 + 컷마다 SD 마감 「상세 설정」·「결과 보고 조절하기」로 바꾼 값 — 프리셋에 딸린 값(ControlNet·디노이즈)은 프리셋을 바꾸면 지움
 //   sdcnw·sdcns·sdcne = ControlNet Weight·시작·끝 · sddn = 디노이즈 · sdhrdn = Hires 디노이즈 / sdad(on|off)·sdaddn = ADetailer · sdsteps·sdcfg·sdseed = 컷마다 Steps·CFG·Seed
-var SD_PRESET_F=['sdcnw','sdcns','sdcne','sddn','sdhrdn'],SD_CUT_F=[...SD_PRESET_F,'sdad','sdaddn','sdsteps','sdcfg','sdseed','sdw','sdh'];
+var SD_PRESET_F=['sdcnw','sdcns','sdcne','sddn','sdhrdn'],SD_CUT_F=[...SD_PRESET_F,'sdad','sdaddn','sdsteps','sdcfg','sdseed','sdw','sdh','sdup2'];
 const sdpBase=x=>SDP_BY[sdpPick(x.i)]||SDP_BY[sdAuto(x).id];
 const sdpOf=x=>{const B=sdpBase(x),e=f=>sdEdit(x.i,f),w=e('sdcnw'),s=e('sdcns'),en=e('sdcne'),d=e('sddn');if(w==null&&s==null&&en==null&&d==null)return B;
   return{...B,...(B.cn?{cn:[w!=null?+w:B.cn[0],s!=null?+s:B.cn[1],en!=null?+en:B.cn[2]]}:{}),...(d!=null&&B.dn!=null?{dn:+d}:{})}};
@@ -3515,14 +3515,23 @@ function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name
 // 크기: 컷에서 직접 정했으면(sdw·sdh, 64 배수) 그 값, 아니면 자동(인페인트 정사각 · 레퍼런스 비율 · 컷 비율)
 const sdSize=(x,P)=>{const w=sdEdit(x.i,'sdw'),h=sdEdit(x.i,'sdh');return w!=null&&h!=null?[+w,+h]:sdSizeAuto(x,P)};
 const sdSizeAuto=(x,P)=>{if(P.inp)return[P.inp.size,P.inp.size];if(typeof refMode==='function'&&refMode(x.i)==='ref'){const d=draftDim(x),k=Math.sqrt(1024*1024/(d[0]*d[1])),sn=v=>Math.max(64,Math.round(v*k/64)*64);return[sn(d[0]),sn(d[1])]}return[x.o.size.w,x.o.size.h]};  // 레퍼런스 컷은 초벌(레퍼런스) 비율 · SDXL 64 배수
+// 그리는 계획: SDXL은 약 100만 픽셀에서 잘 그림 — 목표가 그보다 많이 크면(긴 쪽 1536 넘거나 175만 픽셀 넘음) 그 크기로 바로 그리면 몸이 늘어나고 깨짐.
+//   → 약 100만 픽셀(같은 비율)로 그리고 키움: txt2img는 Hires로 목표 크기까지(hr_resize) · img2img는 WebUI 업스케일러로 목표 크기까지
+//   작은 크기는 예전 그대로(txt2img Hires는 공통 배율 1.2). up2 = 생성 뒤 2배 키우기(업스케일러)
+const SD_NATIVE=1024*1024,SD_AD_RES=1024; // ADetailer 얼굴을 그림 전체 크기가 아니라 1024로 다시 그림(큰 그림에서 얼굴 깨짐 방지)
+function sdPlan(x,P){const[w,h]=sdSize(x,P),C=sdComOf(x),up2=sdEdit(x.i,'sdup2')==='on',big=!P.inp&&(Math.max(w,h)>1536||w*h>1.75*SD_NATIVE);
+  if(!big)return{w,h,bw:w,bh:h,big:false,hr:P.hires?{scale:+C.hrScale}:null,post:null,up2,out:P.hires?[Math.round(w*C.hrScale/8)*8,Math.round(h*C.hrScale/8)*8]:[w,h]};
+  const k=Math.sqrt(SD_NATIVE/(w*h)),r8=v=>Math.max(256,Math.round(v*k/8)*8),bw=r8(w),bh=r8(h);
+  return P.tab==='txt2img'?{w,h,bw,bh,big:true,hr:{rx:w,ry:h},post:null,up2,out:[w,h]}:{w,h,bw,bh,big:true,hr:null,post:[w,h],up2,out:[w,h]}}
 const sdQ=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\s*\n\s*/g,' ')+'"';
 // WebUI 생성 정보(PNG Info와 같은 꼴) — 프롬프트 칸에 붙여 넣고 ↙(Read generation parameters) 누르면 값이 칸에 들어감
-function sdInfo(x,P){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),[w,h]=sdSize(x,P);
-  const a=[`Steps: ${C.steps}`,`Sampler: ${C.sampler}`,`Schedule type: ${C.sched}`,`CFG scale: ${C.cfg}`,...(C.seed>=0?[`Seed: ${C.seed}`]:[]),`Size: ${w}x${h}`];
-  if(P.hires)a.push(`Denoising strength: ${C.hrDn}`,`Hires upscale: ${C.hrScale}`,`Hires upscaler: ${C.hrUp}`);else if(P.dn!=null)a.push(`Denoising strength: ${P.dn}`);
+function sdInfo(x,P){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),L=sdPlan(x,P);
+  const a=[`Steps: ${C.steps}`,`Sampler: ${C.sampler}`,`Schedule type: ${C.sched}`,`CFG scale: ${C.cfg}`,...(C.seed>=0?[`Seed: ${C.seed}`]:[]),`Size: ${L.bw}x${L.bh}`];
+  if(L.hr&&L.hr.rx)a.push(`Denoising strength: ${C.hrDn}`,`Hires resize: ${L.hr.rx}x${L.hr.ry}`,`Hires upscaler: ${C.hrUp}`);
+  else if(P.hires)a.push(`Denoising strength: ${C.hrDn}`,`Hires upscale: ${C.hrScale}`,`Hires upscaler: ${C.hrUp}`);else if(P.dn!=null)a.push(`Denoising strength: ${P.dn}`);
   if(P.inp)a.push(`Mask blur: ${P.inp.blur}`,'Inpaint area: Only masked',`Masked area padding: ${P.inp.pad}`,'Masked content: original');
   if(P.cn)a.push(`ControlNet 0: "Module: ${C.cnMod}, Model: ${C.cnModel}, Weight: ${P.cn[0]}, Resize Mode: Crop and Resize, Guidance Start: ${P.cn[1]}, Guidance End: ${P.cn[2]}, Pixel Perfect: True, Control Mode: Balanced"`);
-  if(ad.on)a.push(`ADetailer model: ${C.adModel}`,`ADetailer prompt: ${sdQ(f.adPos)}`,`ADetailer negative prompt: ${sdQ(f.adNeg)}`,`ADetailer confidence: ${C.adConf}`,'ADetailer mask only top k largest: 1',`ADetailer denoising strength: ${ad.dn}`,'ADetailer inpaint only masked: True');
+  if(ad.on)a.push(`ADetailer model: ${C.adModel}`,`ADetailer prompt: ${sdQ(f.adPos)}`,`ADetailer negative prompt: ${sdQ(f.adNeg)}`,`ADetailer confidence: ${C.adConf}`,'ADetailer mask only top k largest: 1',`ADetailer denoising strength: ${ad.dn}`,'ADetailer inpaint only masked: True','ADetailer inpaint padding: 32','ADetailer use inpaint width height: True',`ADetailer inpaint width: ${SD_AD_RES}`,`ADetailer inpaint height: ${SD_AD_RES}`);
   return `${f.pos}\nNegative prompt: ${f.neg}\n${a.join(', ')}`}
 const sdCopy=x=>{const s=sdBuild(x);return `${s.pos}\nNegative prompt: ${s.neg}`};  // 프롬프트만(포지티브 + 네거티브)
 const sdCopyP=(x,P)=>{const f=sdFin(x,P);return `${f.pos}\nNegative prompt: ${f.neg}`};
@@ -3575,12 +3584,13 @@ async function sdCheck(){SD_CONN.state='busy';SD_CONN.msg='연결 확인 중…'
 const sdCnModel=()=>{const w=String(SDCOM.cnModel||'');return SD_CONN.cn.find(m=>m===w)||SD_CONN.cn.find(m=>m.startsWith(w))||w};
 async function imgB64(src){const b=src instanceof Blob?src:await (await fetch(src)).blob();return await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(b)})}
 // 컷 프리셋 → WebUI API 요청(txt2img = 방식 A: 초벌은 ControlNet 이미지로 · img2img = 방식 B: 초벌을 init + ControlNet) — 「설정 통째로 복사」와 같은 값
-function sdPayload(x,P,b64){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),[w,h]=sdSize(x,P);
-  const pl={prompt:f.pos,negative_prompt:f.neg,steps:+C.steps,sampler_name:C.sampler,scheduler:C.sched,cfg_scale:+C.cfg,width:w,height:h,seed:+C.seed,batch_size:1,n_iter:1,send_images:true,save_images:false,alwayson_scripts:{}};
-  if(P.tab==='txt2img'){if(P.hires)Object.assign(pl,{enable_hr:true,hr_upscaler:C.hrUp,hr_scale:+C.hrScale,denoising_strength:+C.hrDn,hr_second_pass_steps:0})}
+function sdPayload(x,P,b64){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),L=sdPlan(x,P);
+  const pl={prompt:f.pos,negative_prompt:f.neg,steps:+C.steps,sampler_name:C.sampler,scheduler:C.sched,cfg_scale:+C.cfg,width:L.bw,height:L.bh,seed:+C.seed,batch_size:1,n_iter:1,send_images:true,save_images:false,alwayson_scripts:{}};
+  if(P.tab==='txt2img'){if(L.hr&&L.hr.rx)Object.assign(pl,{enable_hr:true,hr_upscaler:C.hrUp,hr_resize_x:L.hr.rx,hr_resize_y:L.hr.ry,denoising_strength:+C.hrDn,hr_second_pass_steps:0});
+    else if(P.hires)Object.assign(pl,{enable_hr:true,hr_upscaler:C.hrUp,hr_scale:+C.hrScale,denoising_strength:+C.hrDn,hr_second_pass_steps:0})}
   else Object.assign(pl,{init_images:[b64],denoising_strength:P.dn,resize_mode:1});
   if(P.cn)pl.alwayson_scripts.controlnet={args:[{enabled:true,module:C.cnMod,model:sdCnModel(),weight:P.cn[0],guidance_start:P.cn[1],guidance_end:P.cn[2],pixel_perfect:true,resize_mode:'Crop and Resize',control_mode:'Balanced',image:b64}]};
-  if(ad.on)pl.alwayson_scripts.ADetailer={args:[true,false,{ad_model:C.adModel,ad_prompt:f.adPos,ad_negative_prompt:f.adNeg,ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:ad.dn,ad_inpaint_only_masked:true}]};
+  if(ad.on)pl.alwayson_scripts.ADetailer={args:[true,false,{ad_model:C.adModel,ad_prompt:f.adPos,ad_negative_prompt:f.adNeg,ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:ad.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES}]};
   return pl}
 const pngSize=u8=>u8.length>24&&u8[1]===80?[(u8[16]<<24|u8[17]<<16|u8[18]<<8|u8[19])>>>0,(u8[20]<<24|u8[21]<<16|u8[22]<<8|u8[23])>>>0]:[0,0];
 async function sdGen(i){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),src=P.id==='merge'?dImg(i,'final'):dImg(i,'draft')||dImg(i,'final');
@@ -3590,10 +3600,24 @@ async function sdGen(i){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),src=P
   try{const b64=await imgB64(src.orig instanceof Blob?src.orig:src.src),pl=sdPayload(x,P,b64);
     poll=setInterval(async()=>{try{const g=await sdApi('/sdapi/v1/progress?skip_current_image=true'),p=Math.max(SD_PROG.get(i)?.p||0,Math.min(1,+g.progress||0));
       SD_PROG.set(i,{p,eta:+g.eta_relative||0});SD_BUSY.set(i,`생성 중 ${Math.round(p*100)}%`);const el=document.querySelector(`[data-sdgen="${i}"]`);if(el)el.innerHTML=`<i class="spin" aria-hidden="true"></i>${SD_BUSY.get(i)}`;sdProgPaint(i)}catch(_){}},1000);
-    const r=await sdApi(P.tab==='txt2img'?'/sdapi/v1/txt2img':'/sdapi/v1/img2img',pl),img=(r.images||[])[0];if(!img)throw new Error('WebUI가 그림을 돌려주지 않았어요');
-    const bin=Uint8Array.from(atob(img),c=>c.charCodeAt(0)),[w,h]=pngSize(bin),f=new File([bin],`cut-${i+1}-sd.png`,{type:'image/png'});f.naiOrig={w,h};
-    await attachCuts([f],i);ok=true;toast(`${i+1}번 컷 ${P.no} ${P.name}로 SD 마감 그림을 ③에 넣었어요`)}
+    const r=await sdApi(P.tab==='txt2img'?'/sdapi/v1/txt2img':'/sdapi/v1/img2img',pl);let img=(r.images||[])[0];if(!img)throw new Error('WebUI가 그림을 돌려주지 않았어요');
+    const L=sdPlan(x,P);clearInterval(poll);
+    if(L.post){sdUpBusy(i,`${L.post[0]}×${L.post[1]}로 키우는 중`);img=await sdExtras(img,{resize_mode:1,upscaling_resize_w:L.post[0],upscaling_resize_h:L.post[1],upscaling_crop:true})}
+    if(L.up2){sdUpBusy(i,'2배로 키우는 중');img=await sdExtras(img,{resize_mode:0,upscaling_resize:2})}
+    const bin=Uint8Array.from(atob(img),c=>c.charCodeAt(0)),[w,h]=pngSize(bin),f=new File([bin],`cut-${i+1}-sd.png`,{type:'image/png'});f.naiOrig={w,h,...(L.up2?{up:2}:{})};
+    await attachCuts([f],i);ok=true;toast(`${i+1}번 컷 ${P.no} ${P.name}로 SD 마감 그림을 ③에 넣었어요 · ${w}×${h}`)}
   catch(e){toast(e.message,4500)}finally{clearInterval(poll);SD_BUSY.delete(i);SD_PROG.delete(i);renderConti()}return ok}
+// WebUI 업스케일러(Extras · 공통 세팅의 Hires upscaler, 무료) — 그림을 다시 그리지 않고 키우기만 해서 깨지지 않음
+async function sdExtras(b64,o){const r=await sdApi('/sdapi/v1/extra-single-image',{image:b64,upscaler_1:SDCOM.hrUp,upscaler_2:'None',extras_upscaler_2_visibility:0,...o});if(!r||!r.image)throw new Error('WebUI 업스케일러가 그림을 돌려주지 않았어요');return r.image}
+function sdUpBusy(i,t){SD_BUSY.set(i,t);SD_PROG.set(i,{p:1,eta:0,t});const el=document.querySelector(`[data-sdgen="${i}"]`);if(el)el.innerHTML=`<i class="spin" aria-hidden="true"></i>${t}`;sdProgPaint(i)}
+// ③ SD 결과를 WebUI 업스케일러로 가로·세로 2배(원본을 바꿈 · 화면 그림은 그대로 · 원본 받기가 2배 크기)
+async function sdUp2(i){const sid=SCENES[SCUR].id,id=cutId(sid,i),r=IMG.cut[id];if(!r||SD_BUSY.has(i))return;if(!(sdBase()&&SD_CONN.state==='ok')){toast('먼저 SD WebUI 「연결 확인」을 해 주세요');return}
+  try{sdUpBusy(i,'2배로 키우는 중');renderConti();const b64=await imgB64(r.orig instanceof Blob?r.orig:r.src),out=await sdExtras(b64,{resize_mode:0,upscaling_resize:2});
+    const bin=Uint8Array.from(atob(out),c=>c.charCodeAt(0)),[w,h]=pngSize(bin),rec=IMG.cut[id];if(!rec)return;rec.orig=new File([bin],`cut-${i+1}-sd-x2.png`,{type:'image/png'});rec.ow=w;rec.oh=h;rec.up=2;await idb.put(rec);toast(`${i+1}번 컷을 2배로 키웠어요 · ${w}×${h} · 원본 받기로 받아요`,2800)}
+  catch(e){toast(e.message,4500)}finally{SD_BUSY.delete(i);SD_PROG.delete(i);renderConti()}}
+// ③ 「SD로 2배 키우기」 — WebUI가 연결돼 있으면 NovelAI 2배(유료 Anlas) 대신 이 버튼
+function sdUp2Btn(i,fi,ob){if(fi.up||!(sdBase()&&SD_CONN.state==='ok'))return ob;const b=SD_BUSY.has(i);
+  return ob.replace(/<button[^>]*data-naiup[\s\S]*?<\/button>/,'')+`<button type="button" class="tpill ct-up" data-sdup2="${i}"${b?' disabled':''} title="WebUI 업스케일러(${esc(SDCOM.hrUp)})로 가로·세로 2배 · 무료 · 원본 받기가 2배 크기가 돼요">SD로 2배 키우기</button>`}
 async function sdGenAll(){const todo=naiCuts().filter(x=>dImg(x.i,'draft')&&!dImg(x.i,'final')&&sdpOf(x).tab!=='inpaint').map(x=>x.i);if(!todo.length){toast('초안이 있고 SD 마감이 없는 컷이 없어요');return}
   if(RUN_ALL.sd)return;RUN_ALL.sd={k:0,n:todo.length};try{for(const i of todo){RUN_ALL.sd.cur=i;if(!(await sdGen(i)))break;RUN_ALL.sd.k++}}finally{RUN_ALL.sd=null;renderConti()}}  // WebUI는 한 번에 하나 — 차례로, 실패하면 멈춤
 // ---------- SD 마감 「상세 설정」 — 이 컷만 바꾸는 값(비우면 프리셋·공통 세팅 값) · 바꾸면 「SD로 생성」·「설정 통째로 복사」에 그대로 들어감 ----------
@@ -3606,9 +3630,12 @@ function sdSetHtml(x,P,ad){const i=x.i,B=sdpBase(x),C=sdComOf(x),e=f=>sdEdit(i,f
   const sec=(t,sub,body)=>`<section class="tds-sec"><header><b>${t}</b>${sub?`<small>${sub}</small>`:''}</header>${body}</section>`;
   const S=[];
   // 크기 — 비율 미리보기 · 너비·높이(64 배수) · 긴 쪽 빠른 선택 · Hires 후 크기
-  const mx=Math.max(w,h),bw=Math.round(w/mx*84),bh=Math.round(h/mx*84),hr=P.hires?[Math.round(w*C.hrScale/8)*8,Math.round(h*C.hrScale/8)*8]:null,L=Math.max(w,h);
-  const chip=l=>`<button type="button" class="tds-chip" data-sdsize="${i}" data-l="${l}" aria-pressed="${!chg('sdw')&&!chg('sdh')?false:L===l}">긴 쪽 ${l}</button>`;
-  S.push(sec('크기',`${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` · ${P.way}`:''}`,`<div class="tds-size${chg('sdw')?' on':''}"><div class="tds-frame" aria-hidden="true"><i style="width:${bw}px;height:${bh}px"><span>${w}×${h}</span></i></div><div class="tds-sizef"><div class="tds-wh"><label><small>너비</small>${num('sdw',w,aw,8,256,3000,'너비')}</label><span>×</span><label><small>높이</small>${num('sdh',h,ah,8,256,3000,'높이')}</label></div><div class="tds-chips"><button type="button" class="tds-chip" data-sdsize="${i}" data-l="" aria-pressed="${!chg('sdw')}">자동 ${aw}×${ah}</button>${[1024,1408,2048,3000].map(chip).join('')}</div><small class="tds-help">${hr?`Hires 후 ${hr[0]}×${hr[1]} · `:''}긴 쪽 3000까지 · 8 배수로 맞춰요 · 클수록 오래 걸리고, 2048을 넘으면 WebUI 메모리가 모자랄 수 있어요</small></div></div>`));
+  const mx=Math.max(w,h),bw=Math.round(w/mx*84),bh=Math.round(h/mx*84),L=Math.max(w,h),PL=sdPlan(x,P),up2=PL.up2,[ow,oh]=PL.out;
+  const chip=l=>`<button type="button" class="tds-chip" data-sdsize="${i}" data-l="${l}" aria-pressed="${!chg('sdw')&&!chg('sdh')?false:L===l&&!(l===2048&&up2)}">긴 쪽 ${l}</button>`;
+  const how=PL.big?(PL.hr?`깨지지 않게 약 ${PL.bw}×${PL.bh}로 먼저 그리고 Hires로 ${w}×${h}까지 다시 그리며 키워요`:`깨지지 않게 약 ${PL.bw}×${PL.bh}로 그리고 업스케일러로 ${w}×${h}까지 키워요`):PL.hr?`Hires 후 ${ow}×${oh}`:`${w}×${h}로 바로 그려요`;
+  const sizeHelp=`${how}${up2?` → 2배 ${ow*2}×${oh*2}`:''} · 긴 쪽 3000까지 · 8 배수로 맞춰요`;
+  const up2Row=`<div class="tds-up2"><button type="button" class="tds-chip" data-sdseg="${i}" data-f="sdup2" data-v="${up2?'':'on'}" aria-pressed="${up2}" title="WebUI 업스케일러(${esc(SDCOM.hrUp)})로 가로·세로 2배 · 다시 그리지 않아 그림은 그대로">생성 후 2배 키우기${up2?` · ${ow*2}×${oh*2}`:''}</button><button type="button" class="tds-chip" data-sdsize="${i}" data-l="2048" data-up2="on" aria-pressed="${L===2048&&up2}" title="긴 쪽 2048로 뽑고 2배로 키워요(긴 쪽 4096)">2048 + 2배</button></div>`;
+  S.push(sec('크기',`${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` · ${P.way}`:''}`,`<div class="tds-size${chg('sdw')?' on':''}"><div class="tds-frame" aria-hidden="true"><i style="width:${bw}px;height:${bh}px"><span>${w}×${h}</span></i></div><div class="tds-sizef"><div class="tds-wh"><label><small>너비</small>${num('sdw',w,aw,8,256,3000,'너비')}</label><span>×</span><label><small>높이</small>${num('sdh',h,ah,8,256,3000,'높이')}</label></div><div class="tds-chips"><button type="button" class="tds-chip" data-sdsize="${i}" data-l="" aria-pressed="${!chg('sdw')}">자동 ${aw}×${ah}</button>${[1024,1408,2048,3000].map(chip).join('')}</div>${up2Row}<small class="tds-help">${sizeHelp}</small></div></div>`));
   // ControlNet — Weight 슬라이더 · 시작~끝 구간을 스텝 막대에 그려 줌
   if(P.cn){const[cw,cs,ce]=P.cn;
     S.push(sec('ControlNet',`${esc(SDCOM.cnMod)} · 초안 선을 얼마나 따를지`,row('sdcnw','Weight',cw,B.cn[0],0.05,0,1.5,'자유롭게','초안 그대로','높이면 초벌 구도를 더 따르고, 낮추면 SD가 더 자유롭게 그려요')+
@@ -3619,7 +3646,7 @@ function sdSetHtml(x,P,ad){const i=x.i,B=sdpBase(x),C=sdComOf(x),e=f=>sdEdit(i,f
   if(dn.length)S.push(sec('디노이즈','',dn.join('')));
   // ADetailer — 세그먼트(자동·켬·끔) · 세기
   const av=e('sdad')||'',seg=(v,t)=>`<button type="button" role="radio" data-sdseg="${i}" data-f="sdad" data-v="${v}" aria-checked="${av===v}">${t}</button>`;
-  S.push(sec('ADetailer',esc(ad.why||''),`<div class="tds-seg" role="radiogroup" aria-label="ADetailer">${seg('',`자동 · ${adA.on?'켬':'끔'}`)}${seg('on','켬')}${seg('off','끔')}</div>${ad.on?row('sdaddn','얼굴 다시 그리기',ad.dn,adA.dn||P.adDn||0.4,0.05,0,1,'살짝','많이','얼굴을 다시 그리는 세기'):''}`));
+  S.push(sec('ADetailer',esc(ad.why||''),`<div class="tds-seg" role="radiogroup" aria-label="ADetailer">${seg('',`자동 · ${adA.on?'켬':'끔'}`)}${seg('on','켬')}${seg('off','끔')}</div>${ad.on?row('sdaddn','얼굴 다시 그리기',ad.dn,adA.dn||P.adDn||0.4,0.05,0,1,'살짝','많이','얼굴을 다시 그리는 세기'):''}${ad.on?(()=>{const F=sdFin(x,P);return `<details class="tds-adp"><summary>${esc(SDCOM.adModel)} · 얼굴을 ${SD_AD_RES}×${SD_AD_RES}로 다시 그려요 · 프롬프트 보기</summary><small>포지티브</small><p>${esc(F.adPos)}</p><small>네거티브</small><p>${esc(F.adNeg)}</p><small>포지티브는 「프롬프트」 보기의 ADetailer 칸에서 고쳐요</small></details>`})():''}`));
   // 생성 — Steps · CFG · Seed
   S.push(sec('생성',`${esc(SDCOM.sampler)} · ${esc(SDCOM.sched)} · 모델·샘플러는 SD 공통 세팅에서`,`<div class="tds-trio"><label class="${chg('sdsteps')?'on':''}"><small>Steps${dot('sdsteps')}</small>${num('sdsteps',C.steps,SDCOM.steps,1,1,150,'Steps')}</label><label class="${chg('sdcfg')?'on':''}"><small>CFG${dot('sdcfg')}</small>${num('sdcfg',C.cfg,SDCOM.cfg,0.5,1,30,'CFG')}</label><label class="${chg('sdseed')?'on':''}"><small>Seed${dot('sdseed')}</small><span class="tds-seed">${num('sdseed',C.seed,-1,1,-1,4294967295,'Seed')}<button type="button" class="tds-chip" data-sdsetclr="${i}" data-f="sdseed" title="-1 · 매번 랜덤">랜덤</button></span></label></div>`));
   const any=SD_CUT_F.some(chg);
@@ -3796,7 +3823,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     return `<article class="ccard dcard${i===CT_CUR?' cur':''}" data-ct="${i}"${CT_EMPTY&&fi?' hidden':''}>
       <header><b class="ct-no">컷 ${i+1}</b><div class="ct-beat"><p data-work>${esc(p.act)}</p>${(p.dialogs||[]).length?`<span class="dw-dlg">${esc(p.dialogs.map(d=>`${d.who?d.who+' ':''}"${d.text}"`).join(' · '))} <small>그림에 안 넣음 · 표정 근거</small></span>`:''}<small>${esc([p.shot,p.ang,p.emo].filter(Boolean).join(' · '))} · ${o.size.w}×${o.size.h}</small></div><button type="button" class="ct-edbtn" data-ctedit="${i}" aria-expanded="${CT_EDIT.has(i)}" title="이 컷의 샷·앵글·감정·길이·칸 높이를 고쳐요 · 씬·편집·NovelAI·SD 프롬프트가 모두 같은 값을 봐요">${CT_EDIT.has(i)?'수정 닫기':'이 컷 수정'+(ctNote(i).trim()||['shot','ang','emo','h'].some(f=>p.dir&&p.dir[f]!=null)?' •':'')}</button><button type="button" class="ct-del" data-ctdel="${i}" title="이 컷을 씬에서 지워요 · Ctrl+Z로 되돌리기" aria-label="${i+1}번 컷 지우기">지우기</button></header>
       ${CT_EDIT.has(i)?ctEditor(p,i).replace(/<button type="button" class="tpill[^"]*" data-ctregen="\d+"[^>]*>[\s\S]*?<\/button>/,()=>{const b=DW_INFER||NAI_GEN.has('draft:'+i);return `<button type="button" class="tpill${b?' busy':''}" data-dwregen="${i}"${b||!sk?' disabled':''} title="고친 값·요청으로 Claude가 이 컷${sk?' 스케치':''}를 다시 읽고 GPT 초안을 다시 만들어요">${b?'<i class="spin" aria-hidden="true"></i>만드는 중…':'이 컷 다시 읽고 초안 만들기'}</button>`}).replace('컷 프롬프트 생성(씬 전체)에도 같이 보내요','그림 작업에서는 Claude가 스케치와 함께 읽어요'):''}
-      <div class="dw-imgs">${slot('sketch',sk&&refMode(i)==='ref'?'① 레퍼런스':'① 스케치',sk,sk?`<span class="dw-mode" role="group" aria-label="${i+1}번 컷 그림 읽는 방식">${[['sketch','스케치','선화 · 자세와 구도만 따라요'],['ref','레퍼런스','색이 있는 초안 · 색·옷·배경·빛까지 강하게 따라요']].map(([v,t,ti])=>`<button type="button" data-dwref="${i}" data-v="${v}" aria-pressed="${refMode(i)===v}" title="${ti}">${t}</button>`).join('')}</span>`:!sk&&rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 스케치로 써요">러프 그림 쓰기</button>`:'')}${slot('draft','② GPT 초안',dr,`${busy?naiProgHtml(i,DW_INFER?'Claude가 스케치를 읽는 중':'NovelAI가 그리는 중'):''}${sk?naiBusyBtn('draft:'+i,(dr?(DW_ADJ.has(i)?'바꾼 값으로 다시 만들기':'다시 만들기'):'초안 만들기')+costLabel(c),`data-dwdraft="${i}" data-naigenkey="draft:${i}"${busy?' disabled':''}`).replace('class="tpill','class="tpill'+(DW_ADJ.has(i)?' dw-go':'')):'<small>스케치를 넣으면 「초안 만들기」가 생겨요</small>'}${dr?`<button type="button" class="link" data-dwuse="${i}" title="이 초안을 편집 화면의 컷 그림으로">컷 그림으로</button>`:''}${origBtn('draft',draftId(SCENES[SCUR].id,i),dr)}`)}${slot('final','③ SD 마감',fi,`${sdProgHtml(i)}${fi?`<small>편집 화면이 이 그림을 써요</small>${origBtn('cut',cutId(SCENES[SCUR].id,i),fi)}`:''}`)}</div>
+      <div class="dw-imgs">${slot('sketch',sk&&refMode(i)==='ref'?'① 레퍼런스':'① 스케치',sk,sk?`<span class="dw-mode" role="group" aria-label="${i+1}번 컷 그림 읽는 방식">${[['sketch','스케치','선화 · 자세와 구도만 따라요'],['ref','레퍼런스','색이 있는 초안 · 색·옷·배경·빛까지 강하게 따라요']].map(([v,t,ti])=>`<button type="button" data-dwref="${i}" data-v="${v}" aria-pressed="${refMode(i)===v}" title="${ti}">${t}</button>`).join('')}</span>`:!sk&&rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 스케치로 써요">러프 그림 쓰기</button>`:'')}${slot('draft','② GPT 초안',dr,`${busy?naiProgHtml(i,DW_INFER?'Claude가 스케치를 읽는 중':'NovelAI가 그리는 중'):''}${sk?naiBusyBtn('draft:'+i,(dr?(DW_ADJ.has(i)?'바꾼 값으로 다시 만들기':'다시 만들기'):'초안 만들기')+costLabel(c),`data-dwdraft="${i}" data-naigenkey="draft:${i}"${busy?' disabled':''}`).replace('class="tpill','class="tpill'+(DW_ADJ.has(i)?' dw-go':'')):'<small>스케치를 넣으면 「초안 만들기」가 생겨요</small>'}${dr?`<button type="button" class="link" data-dwuse="${i}" title="이 초안을 편집 화면의 컷 그림으로">컷 그림으로</button>`:''}${origBtn('draft',draftId(SCENES[SCUR].id,i),dr)}`)}${slot('final','③ SD 마감',fi,`${sdProgHtml(i)}${fi?`<small>편집 화면이 이 그림을 써요</small>${sdUp2Btn(i,fi,origBtn('cut',cutId(SCENES[SCUR].id,i),fi))}`:''}`)}</div>
       ${(()=>{const T=sdCutTags(x),ca=sdCompAuto(x,T),cv=sdEdit(i,'naicomp'),CL=SDK().comp||[],main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'naiexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'naitone')||'',sv=sdEdit(i,'naistr'),def=refMode(i)==='ref'?NAI_REF_STR:NAI_STR,cur=sv!=null?+sv:def;
         const opt=(v,t,c)=>`<option value="${v}"${v===c?' selected':''}>${esc(t)}</option>`;
         return `<div class="dw-nadj"><div class="dw-nadjh"><b>GPT 초안 조절</b><small>${K?`${esc(K.name)} 블록 외형을 NovelAI 문법으로 · `:''}바꾸면 「다시 만들기」</small></div><div class="dw-opts">
@@ -3851,7 +3878,8 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     if(t.closest('[data-sdgenall]')){sdGenAll();return}
     const tb=t.closest('[data-sdtip]');if(tb){sdTipApply(+tb.dataset.sdtip,+tb.dataset.j);return}
     const sg2=t.closest('[data-sdseg]');if(sg2){const i=+sg2.dataset.sdseg;CT_CUR=i;setSdEdit(i,sg2.dataset.f,sg2.dataset.v||null);renderConti();return}
-    const sz=t.closest('[data-sdsize]');if(sz){sdSizeLong(+sz.dataset.sdsize,+sz.dataset.l||0);return}
+    const sz=t.closest('[data-sdsize]');if(sz){if(sz.dataset.up2)setSdEdit(+sz.dataset.sdsize,'sdup2','on');sdSizeLong(+sz.dataset.sdsize,+sz.dataset.l||0);return}
+    const u2=t.closest('[data-sdup2]');if(u2){sdUp2(+u2.dataset.sdup2);return}
     const sc=t.closest('[data-sdsetclr]');if(sc){const i=+sc.dataset.sdsetclr;CT_CUR=i;setSdEdit(i,sc.dataset.f,null);renderConti();return}
     const sr=t.closest('[data-sdsetreset]');if(sr){const i=+sr.dataset.sdsetreset;for(const f of SD_CUT_F)setSdEdit(i,f,null);CT_CUR=i;renderConti();toast(`${i+1}번 컷 SD 설정을 프리셋·공통 세팅 값으로 돌렸어요`);return}
     const tr=t.closest('[data-sdtipreset]');if(tr){const i=+tr.dataset.sdtipreset;setSdEdit(i,'sdcnw',null);setSdEdit(i,'sddn',null);CT_CUR=i;renderConti();toast(`${i+1}번 컷을 프리셋 값으로 돌렸어요`);return}

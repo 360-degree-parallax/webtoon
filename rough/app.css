@@ -1663,3 +1663,7 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .tds-seed{display:flex;gap:6px;align-items:center}#conti .tds-seed .tds-chip{padding:7px 10px}
 #conti .dw-pbar .ct-prog{height:6px;background:var(--tg1)}#conti .dw-pbar>span{color:var(--tb)}
 @media (max-width:560px){#conti .tds-trio{grid-template-columns:1fr}#conti .tds-size{flex-direction:column;align-items:flex-start}}
+
+/* §182 생성 후 2배 키우기 줄 */
+#conti .tds-up2{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:8px;border-top:1px dashed var(--tg2)}
+#conti .tds-adp{margin-top:8px;font-size:12px;color:var(--tg7)}#conti .tds-adp summary{cursor:pointer;color:var(--tg5)}#conti .tds-adp p{margin:2px 0 6px;padding:6px 8px;border-radius:8px;background:var(--tg05);word-break:break-word}

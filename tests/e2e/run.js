@@ -282,7 +282,7 @@ test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD
     if (u.pathname === '/controlnet/model_list') return J({ model_list: ['cwd_controllnet_v2 [1234]'] });
     if (u.pathname === '/sdapi/v1/scripts') return J({ txt2img: ['adetailer', 'controlnet'], img2img: ['adetailer'] });
     if (u.pathname === '/sdapi/v1/progress') return J({ progress: 0.5 });
-    sdReq.push([u.pathname, JSON.parse(r.postData())]); return J({ images: [png.toString('base64')] }); });
+    sdReq.push([u.pathname, JSON.parse(r.postData())]); if (u.pathname === '/sdapi/v1/extra-single-image') return J({ image: png.toString('base64') }); return J({ images: [png.toString('base64')] }); });
   await ev(() => { SDCOM.api = 'http://sd.test:7860'; saveSdCom(); renderConti(); });
   await ev(() => document.querySelector('#conti [data-sdcheck]').click()); await p.waitForFunction(() => SD_CONN.state === 'ok', null, { timeout: 5000 });
   assert(await ev(() => /연결됨/.test(SD_CONN.msg) && sdCnModel() === 'cwd_controllnet_v2 [1234]' && !!document.querySelector('#conti [data-sdgen="0"]') && !!document.querySelector('#conti [data-sdgenall]')), 'SD WebUI 연결 확인 · ControlNet 모델 이름(해시 포함) 맞춤');
@@ -303,6 +303,11 @@ test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD
   sdReq.length = 0; await ev(() => sdGen(0));
   const st = sdReq[0] && sdReq[0][1], stInfo = await ev(() => { const x = naiCuts()[0]; return sdInfo(x, sdpOf(x)); });
   assert(st && st.alwayson_scripts.controlnet.args[0].weight === 0.7 && st.alwayson_scripts.controlnet.args[0].guidance_end === 0.5 && st.denoising_strength === 0.65 && st.steps === 30 && st.cfg_scale === 6 && st.seed === 1234 && !st.alwayson_scripts.ADetailer && Math.max(st.width, st.height) === 1408 && /Steps: 30, .*CFG scale: 6, Seed: 1234, .*Denoising strength: 0\.65, .*Weight: 0\.7, .*Guidance End: 0\.5/.test(stInfo) && !/ADetailer model/.test(stInfo), 'SD 마감 상세 설정 → 요청 · 설정 통째로 복사 ' + JSON.stringify(st && { w: st.alwayson_scripts.controlnet.args[0].weight, dn: st.denoising_strength, steps: st.steps, seed: st.seed }));
+  // §182 크게 뽑기: 「2048 + 2배」 → 약 100만 픽셀로 그리고 목표 크기까지 키움(txt2img는 Hires resize, img2img는 업스케일러) → 생성 후 2배
+  await p.click('#conti [data-sdsize="0"][data-up2]'); await p.waitForTimeout(150);
+  sdReq.length = 0; await ev(() => sdGen(0));
+  const big = await ev(() => { const x = naiCuts()[0], P = sdpOf(x); return { L: sdPlan(x, P), tab: P.tab, help: document.querySelector('#conti .dw-sets .tds-help')?.textContent || '' }; }), b0 = sdReq[0] && sdReq[0][1], ex = sdReq.filter(r => r[0] === '/sdapi/v1/extra-single-image').map(r => r[1]);
+  assert(big.L.big && big.L.up2 && Math.max(...big.L.out) === 2048 && b0 && b0.width * b0.height <= 1.1 * 1024 * 1024 && (big.tab === 'txt2img' ? b0.hr_resize_x === big.L.w && ex.length === 1 : ex.length === 2 && ex[0].upscaling_resize_w === big.L.w) && ex[ex.length - 1].upscaling_resize === 2 && /2배/.test(big.help), '2048 + 2배: 1MP로 그리고 키움 · 생성 후 2배 ' + JSON.stringify({ tab: big.tab, w: b0 && b0.width, h: b0 && b0.height, ex: ex.length }));
   await p.click('#conti [data-sdsetreset="0"]'); await p.waitForTimeout(150);
   assert(await ev(() => SD_CUT_F.every(f => sdEdit(0, f) == null) && sdpOf(naiCuts()[0]).cn[0] === 0.8), '「이 컷 설정 모두 처음으로」');
   // 결과 보고 조절하기 버튼(§176): 누르면 이 컷 값만 바꿔 다시 생성
