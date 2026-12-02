@@ -4014,6 +4014,19 @@ function inpAdArgs(x){const A=INP.ad,C=SDCOM,sl=[];if(!A.face&&!A.hand)return nu
   if(A.face&&C.adModel){let f=null;try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||'',ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
   if(A.hand&&C.adModel2){const h=sdAdHand();sl.push({ad_model:C.adModel2,ad_prompt:h.pos,ad_negative_prompt:h.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
   return sl.length?{args:[true,false,...sl]}:null}
+// §199 인페인트 업스케일: 고른 결과(없으면 원본)를 WebUI 업스케일러(공통 세팅 Hires upscaler · Extras)로 키움 → 키운 그림이 바탕 + 결과 1이 됨
+const INP_UP=[1.5,2,4],INP_UP_MAX=8192;
+async function inpUpscale(k){if(INP.busy||!INP.img)return;if(!(sdBase()&&SD_CONN.state==='ok')){toast('먼저 SD WebUI 「연결 확인」을 해 주세요');return}
+  const R=INP.res[INP.pick],src=R?R.im:INP.img,ow=INP.w,cv=document.createElement('canvas');cv.width=INP.w;cv.height=INP.h;cv.getContext('2d').drawImage(src,0,0,INP.w,INP.h);
+  if(INP.res.length>1&&!confirm(`${R?`결과 ${INP.pick+1}`:'원본'}을 ×${k}로 키울까요? 다른 결과 후보는 정리돼요`))return;
+  INP.busy=true;INP.tid='';INP.prog=`×${k}로 키우는 중`;INP.t0=Date.now();renderConti();
+  try{const out=await sdExtras(cv.toDataURL('image/png').split(',')[1],{resize_mode:0,upscaling_resize:k}),bin=Uint8Array.from(atob(out),c=>c.charCodeAt(0)),blob=new Blob([bin],{type:'image/png'}),url=URL.createObjectURL(blob),im=await inpLoadImg(url);
+    const sx=im.naturalWidth/ow,sc=st=>({...st,r:st.r*sx,p:st.p.map(([a,b])=>[a*sx,b*sx])});INP.w=im.naturalWidth;INP.h=im.naturalHeight;
+    INP.strokes=INP.strokes.map(sc);INP.redo=INP.redo.map(sc);if(INP.lastMask)INP.lastMask=INP.lastMask.map(sc);INP.size=Math.max(2,Math.round(INP.size*sx));
+    const m=document.createElement('canvas');m.width=INP.w;m.height=INP.h;INP.mask=m;inpRedrawMask();
+    INP.img=im;INP.res=[{im,url,blob,dn:`×${k}`}];INP.pick=0;INP.basek=undefined;INP.up=Math.round((INP.up||1)*k*100)/100;
+    toast(`×${k}로 키웠어요 · ${INP.w}×${INP.h} · 「컷으로 내보내기」로 컷 그림에, 이어서 칠하면 키운 그림 위에 인페인트`,3200)}
+  catch(e){toast(e.message,4500)}finally{INP.busy=false;INP.prog='';renderConti()}}
 const INP_DN=[[0.3,'낮음','모양은 그대로 · 색·선만'],[0.45,'중간','보통'],[0.6,'높음','모양까지 바꿈']];
 // 이 컷의 원본 그림: ③ SD 마감(콘티 컷 그림)
 const inpSrcOf=i=>{const f=dImg(i,'final');return f?{rec:f,kind:'final'}:null};
@@ -4021,7 +4034,7 @@ const inpCuts=()=>naiCuts().filter(x=>inpSrcOf(x.i));
 function inpLoadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('그림을 읽지 못했어요'));im.src=src instanceof Blob?URL.createObjectURL(src):src})}
 // 컷 고르기 — 마스크·후보는 컷마다 새로
 async function inpPick(i){if(INP.busy)return;const s=inpSrcOf(i);if(!s)return;CT_CUR=i;
-  Object.assign(INP,{i,src:s,img:null,strokes:[],redo:[],res:[],pick:-1,lastMask:null,prev:null,prevAt:null,sent:null,to:null,prompt:null,neg:null,cmp:false});renderConti();
+  Object.assign(INP,{i,src:s,img:null,strokes:[],redo:[],res:[],pick:-1,lastMask:null,up:null,prev:null,prevAt:null,sent:null,to:null,prompt:null,neg:null,cmp:false});renderConti();
   try{const im=await inpLoadImg(s.rec.orig instanceof Blob?s.rec.orig:s.rec.src);if(INP.i!==i)return;INP.img=im;INP.w=im.naturalWidth;INP.h=im.naturalHeight;
     const m=document.createElement('canvas');m.width=INP.w;m.height=INP.h;INP.mask=m;INP.size=Math.max(8,Math.round(Math.min(INP.w,INP.h)/24));renderConti()}catch(e){toast(e.message)}}
 function inpView(L){const C=inpCuts();
@@ -4057,6 +4070,9 @@ function inpView(L){const C=inpCuts();
           <div class="inp-adc"><label class="inp-chk" title="${esc(SDCOM.adModel||'')} · 컷 얼굴 프롬프트로"><input type="checkbox" data-inpad="face"${INP.ad.face?' checked':''}${SDCOM.adModel?'':' disabled'}> 1st 얼굴 <small>${esc(SDCOM.adModel||'모델 없음')}</small></label><label class="inp-chk" title="${esc(SDCOM.adModel2||'')} · 손 프롬프트로"><input type="checkbox" data-inpad="hand"${INP.ad.hand?' checked':''}${SDCOM.adModel2?'':' disabled'}> 2nd 손 <small>${esc(SDCOM.adModel2||'모델 없음')}</small></label></div>
           <label class="inp-adn"><small>세기</small><input type="range" min="0.1" max="0.7" step="0.05" value="${INP.ad.dn}" data-inpadn aria-label="ADetailer 디노이즈"${INP.ad.face||INP.ad.hand?'':' disabled'}><b>${INP.ad.dn}</b></label>
           <p class="inp-note">인페인트한 뒤 얼굴·손을 한 번 더 다듬어요 · 칠한 곳 안의 얼굴·손만 바뀌어요(밖은 원본 그대로)</p></div>
+        <div class="inp-sec inp-up"><header><b>업스케일</b><small>${esc(SDCOM.hrUp||'')}${INP.up&&INP.up>1?` · 지금 ×${INP.up}`:''}</small></header>
+          <div class="inp-seg" role="group" aria-label="업스케일 배율">${INP_UP.map(k=>{const ok=con&&INP.img&&!INP.busy&&INP.w*k<=INP_UP_MAX&&INP.h*k<=INP_UP_MAX;return `<button type="button" data-inpup="${k}"${ok?'':' disabled'} title="${INP.w&&ok?`${Math.round(INP.w*k)}×${Math.round(INP.h*k)}로`:!con?'SD WebUI 연결 확인이 필요해요':`가로·세로 ${INP_UP_MAX}px까지`}">×${k}</button>`}).join('')}</div>
+          <p class="inp-note">${R?'고른 결과':'원본'}을 다시 그리지 않고 키워요(WebUI 업스케일러) · 키운 그림 위에 이어서 칠하고 인페인트할 수 있어요 · 「컷으로 내보내기」는 키운 크기 그대로</p></div>
         <div class="inp-go">${INP.busy?`<button type="button" class="tpill busy" disabled><i class="spin" aria-hidden="true"></i>${esc(INP.prog||'보내는 중')}</button><button type="button" class="link" data-inpstop>멈추기</button>`:`<button type="button" class="tpill done" data-inpgo${con&&has&&INP.img?'':' disabled'} title="${!con?'SD WebUI 연결 확인이 필요해요':!has?'먼저 고칠 곳을 칠해 주세요':'마스크 부분만 다시 그려요'}">인페인트${INP.res.length?' 한 번 더':''}</button>`}</div>
         ${res}
         ${INP.res.length?`<div class="inp-apply"><b>내보내기</b><div class="inp-exp"><button type="button" class="tpill dw-go" data-inpapply${INP.pick<0||INP.busy?' disabled':''} title="고른 결과를 컷 그림(③ SD 마감 · 편집 화면이 쓰는 그림)으로 · 원본 크기 그대로">컷으로 내보내기 <small>${INP.w}×${INP.h}</small></button><label class="inp-to"><span>→</span><select data-inpto aria-label="내보낼 컷">${naiCuts().map(q=>`<option value="${q.i}"${q.i===(INP.to??i)?' selected':''}>${q.i+1}번 컷${q.i===i?' (이 컷)':dImg(q.i,'final')?' · 그림 바꿈':' · 빈 칸'}</option>`).join('')}</select></label></div><div class="inp-exp2"><button type="button" class="link" data-inpdl${INP.pick<0?' disabled':''} title="고른 결과를 PNG 파일로(원본 크기)">파일로 받기</button>${R?`<button type="button" class="link" data-inpbase title="이 결과 위에 이어서 칠하고 다시 인페인트">이 결과로 이어서</button>`:''}</div></div>`:''}
@@ -4108,13 +4124,14 @@ async function inpPoll(){if(!INP.busy)return;let t='';try{const g=await sdApi('/
 async function inpStop(){if(!INP.busy)return;INP.stop=true;try{const g=await sdApi('/internal/progress',{id_task:INP.tid,id_live_preview:-1,live_preview:false});if(g.active)await sdApi('/sdapi/v1/interrupt',{})}catch(_){}}
 // 콘티(③ 컷 그림)에 넣기 — 원본 크기 PNG를 record.orig로, 화면 그림은 줄여서 · 넣기 전 그림은 기억해서 되돌리기
 async function inpApply(){const R=INP.res[INP.pick];if(!R)return;const i=INP.to??INP.i,old=dImg(i,'final');if(i!==INP.i&&old&&!confirm(`${i+1}번 컷 그림을 이 결과로 바꿀까요? (내보내기 전 그림은 「되돌리기」로 돌릴 수 있어요)`))return;
-  INP.prev=old?{...old}:{none:true};const f=new File([R.blob],`cut-${i+1}-inpaint.png`,{type:'image/png'});f.naiOrig={w:INP.w,h:INP.h,...(old?.up?{up:old.up}:{})};
+  INP.prev=old?{...old}:{none:true};const f=new File([R.blob],`cut-${i+1}-inpaint.png`,{type:'image/png'});const up=INP.up?Math.round((INP.src?.rec?.up||1)*INP.up*100)/100:old?.up;f.naiOrig={w:INP.w,h:INP.h,...(up?{up}:{})};
   await attachCut(f,i);if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 ③ · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
   const s=inpSrcOf(i);INP.src=s;INP.img=R.im;INP.res=[];INP.pick=-1;INP.basek=undefined;INP.strokes=[];INP.redo=[];inpRedrawMask();renderConti()}
 async function inpRevert(){const p=INP.prev,i=INP.prevAt??INP.i;if(!p)return;if(!confirm(`${i+1}번 컷 그림을 내보내기 전으로 되돌릴까요?`))return;
   const id=cutId(SCENES[SCUR].id,i);if(p.none){delete IMG.cut[id];idb.del(id)}else{IMG.cut[id]=p;await idb.put(p)}INP.prev=null;INP.sent=null;if(typeof rerenderCuts==='function')rerenderCuts();if(i!==INP.i){renderConti();toast('되돌렸어요');return}const j=i;INP.i=-1;await inpPick(j);toast('되돌렸어요')}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest('#conti .inp'))return;
   const c=t.closest('[data-inpcut]');if(c){inpPick(+c.dataset.inpcut);return}
+  const ub=t.closest('[data-inpup]');if(ub){inpUpscale(+ub.dataset.inpup);return}
   const tl=t.closest('[data-inptool]');if(tl){INP.tool=tl.dataset.inptool;document.querySelectorAll('#conti [data-inptool]').forEach(b=>b.setAttribute('aria-checked',b===tl));return}
   if(t.closest('[data-inpundo]')){const s=INP.strokes.pop();if(s)INP.redo.push(s);inpRedrawMask();inpPaint();inpToolsSync();return}
   if(t.closest('[data-inpredo]')){const s=INP.redo.pop();if(s)INP.strokes.push(s);inpRedrawMask();inpPaint();inpToolsSync();return}
