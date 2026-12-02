@@ -8,7 +8,7 @@ var NAI_STR=0.7;try{const v=+localStorage.getItem('rough-nai-str');if(v>=0.3&&v<
 var NAI_REF_STR=0.35;try{const v=+localStorage.getItem('rough-nai-refstr');if(v>=0.1&&v<=0.9)NAI_REF_STR=v}catch(_){}  // 레퍼런스(색이 있는 초안)를 넣은 컷의 img2img 세기 — 낮을수록 그림을 그대로
 var SDBASE={};try{SDBASE=JSON.parse(localStorage.getItem('rough-sd-base')||'{}')}catch(_){SDBASE={}}
 const saveSdBase=()=>{try{localStorage.setItem('rough-sd-base',JSON.stringify(SDBASE))}catch(_){}};
-function ctTabs(){const cur=CT_TAB||'prompt';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${[['prompt','프롬프트'],['draw','그림 작업']].map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
+function ctTabs(){const cur=CT_TAB||'prompt';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${[['prompt','프롬프트'],['draw','그림 작업'],['inpaint','인페인트']].map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
 
 // ---------- SD 공통 세팅(사내 공통값 · 은휘 가이드 기준, 작성자 기억 기준 — 팀 확인 후 확정 필요) ----------
 const SD_COM_DEF={api:'',ckpt:'cwd_v1.safetensors',vae:'cwd_vae_v1.safetensors',sampler:'Euler a',sched:'SGM Uniform',steps:28,cfg:5.5,hrUp:'R-ESRGAN 4x+ Anime6B',hrScale:1.2,hrDn:0.3,cnMod:'lineart_anime',cnModel:'cwd_controllnet_v2',adModel:'face_yolov8n.pt',adConf:0.6,

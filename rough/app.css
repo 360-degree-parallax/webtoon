@@ -1712,6 +1712,38 @@ body.rimp-on .toast{z-index:2147483600}
 .dwv-cut button{padding:0;border:2px solid transparent;border-radius:5px;background:none;cursor:pointer;line-height:0}.dwv-cut button[aria-pressed=true]{border-color:#fff}
 .dwv-cut img{height:56px;width:auto;border-radius:3px}
 .dwv-help{margin:0;padding:2px 16px 10px;color:#777;font-size:12px;text-align:center}
+/* §191 콘티 인페인트 */
+#conti .inp{display:grid;gap:12px}
+#conti .inp-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}#conti .inp-head h3{margin:0 0 2px;font-size:17px}#conti .inp-head p{margin:0;color:var(--tg5);font-size:13px}
+#conti .inp-warn{padding:6px 10px;border-radius:8px;background:#fff4e5;color:#8a5300;font-size:12.5px}
+#conti .inp-cuts{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+#conti .inp-cuts button{position:relative;flex-shrink:0;padding:0;border:2px solid transparent;border-radius:8px;background:var(--tg1);cursor:pointer;line-height:0}
+#conti .inp-cuts button[aria-selected=true]{border-color:var(--tb)}#conti .inp-cuts img{height:64px;width:auto;border-radius:6px}
+#conti .inp-cuts small{position:absolute;left:3px;bottom:3px;line-height:1.3;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10.5px}
+#conti .inp-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width:900px){#conti .inp-body{grid-template-columns:1fr}}
+#conti .inp-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+#conti .inp-seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--tg1)}#conti .inp-seg button{border:0;padding:5px 12px;border-radius:8px;background:transparent;color:var(--tg5);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#conti .inp-seg button[aria-checked=true]{background:var(--tcard);color:var(--tg9);box-shadow:0 1px 3px rgba(0,0,0,.12)}#conti .inp-seg button small{color:var(--tg5);font-weight:500}
+#conti .inp-size{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--tg7)}#conti .inp-size input{width:110px}#conti .inp-size b{min-width:28px}
+#conti .inp-chk{font-size:12.5px;color:var(--tg7);display:inline-flex;gap:4px;align-items:center}
+#conti .inp-stage{position:relative;max-height:78vh;max-width:100%;margin:0 auto;background:repeating-conic-gradient(var(--tg1) 0 25%,transparent 0 50%) 0 0/16px 16px;border-radius:8px;overflow:hidden}
+#conti .inp-view{display:block;width:100%;height:100%;cursor:none;touch-action:none}
+#conti .inp-cursor{position:absolute;pointer-events:none;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6)}#conti .inp-cursor.e{border-style:dashed}
+#conti .inp-hint{margin:6px 0 0;color:var(--tg5);font-size:12px}
+#conti .inp-side{display:grid;gap:12px;position:sticky;top:70px}
+#conti .inp-sec{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:var(--tg05)}
+#conti .inp-sec header{display:flex;gap:8px;align-items:baseline;justify-content:space-between}#conti .inp-sec header small{color:var(--tg5)}
+#conti .inp-quick{font-size:12px}
+#conti .inp-sec textarea{width:100%;box-sizing:border-box;font:12px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--tg2);border-radius:8px;padding:6px 8px;resize:vertical;background:var(--tcard);color:var(--tg9)}
+#conti .inp-sec details summary{cursor:pointer;font-size:12.5px;color:var(--tg7)}
+#conti .inp-dn{display:flex}#conti .inp-dn button{flex:1}
+#conti .inp-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#conti .inp-two label{display:grid;gap:2px}#conti .inp-two small{color:var(--tg5);font-size:11.5px}#conti .inp-two input{width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--tg2);border-radius:6px;font:inherit}
+#conti .inp-go{display:flex;gap:10px;align-items:center}#conti .inp-go .tpill{flex:1;justify-content:center}
+#conti .inp-res b{font-size:12.5px;color:var(--tg7)}#conti .inp-resl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#conti .inp-resl button{padding:0;border:2px solid transparent;border-radius:6px;background:var(--tg1);cursor:pointer;line-height:0;min-width:40px;min-height:40px;font-size:12px;color:var(--tg7)}
+#conti .inp-resl button[aria-pressed=true]{border-color:var(--tb)}#conti .inp-resl img{height:72px;width:auto;border-radius:4px}
+#conti .inp-apply{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#conti .inp-undo{margin:0;font-size:12px;color:var(--tg5)}
 /* §187 SD 진행바 멈추기 */
 #conti .dw-pbar .dw-pstop{margin-left:8px;font-size:12px;color:var(--tg5)}
 #conti .dw-pbar .dw-pstop:hover{color:#e5484d}
