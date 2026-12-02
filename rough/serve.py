@@ -24,7 +24,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 
-NAI = {"/nai-proxy/ai/generate-image": "https://image.novelai.net/ai/generate-image"}
+NAI = {"/nai-proxy/ai/generate-image": "https://image.novelai.net/ai/generate-image",
+       "/nai-proxy/ai/upscale": "https://api.novelai.net/ai/upscale"}
 
 
 SD = {"base": ""}  # --sd 로 받은 WebUI 주소(예: http://192.168.0.10:7860)

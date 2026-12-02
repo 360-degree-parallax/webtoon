@@ -1625,3 +1625,13 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 진행률(`/sdapi/v1/progress`)을 버튼에 표시. 결과 PNG는 ③에 넣고 원본(실제 픽셀 크기)을 보관해 「원본 받기」
 - 브라우저 회귀 테스트(가짜 WebUI): 연결 확인 · ② → txt2img(Hires · ControlNet 0.55/0~0.45 · ADetailer 끔) · ③ → img2img(0.6 · ControlNet 0.8 · ADetailer 켬) · 결과 원본. serve.py `--sd` 중계는 가짜 WebUI로 GET·POST 확인
 - 작가의 실제 WebUI로는 돌려 보지 못함(이 작업 환경에서 사내망 주소에 닿지 않음). 확장 버전에 따라 ControlNet·ADetailer 인자 이름이 다를 수 있음
+
+## 174. NovelAI 업스케일 「2배 키우기」(2026-12-02)
+작가 요청: NovelAI로 2배로 올리기
+
+- 원본이 있는 그림(NovelAI 초안 · NovelAI 컷 · 캐릭터 시트 · SD로 만든 ③)에 「원본 받기」 옆 「2배 키우기」
+- NovelAI 업스케일(`api.novelai.net/ai/upscale`)로 원본을 가로·세로 정확히 2배로: 입력이 1024×1024 픽셀을 넘으면(긴 쪽 1408 그림은 넘음) 줄여서 4배로 키운 뒤 2배 크기로 맞춤. 결과는 원본(`orig`)을 바꾸고 `up: 2` 표시 — 화면 그림은 그대로, 「원본 받기」가 2배 크기(예: 1152×1408 → 2304×2816)
+- 초안을 「컷 그림으로」 쓰면 2배 원본·표시도 같이 옮김(두 번 키우지 않게 버튼 숨김)
+- 중계 서버(worker)·`rough/serve.py`가 `/ai/upscale`도 중계(업스케일은 api.novelai.net), CSP에 api.novelai.net 추가
+- 업스케일은 Anlas가 듦(정확한 값은 NovelAI가 정함 — 툴은 비용을 따로 표시하지 않음). 입력 한도(1024×1024 픽셀)는 알려진 값을 따름 — 실제 NovelAI로는 돌려 보지 못함
+- 시험: 중계 서버(업스케일 경로 → api.novelai.net, 다른 경로 막힘) · 브라우저 회귀(2배 요청 · 원본 2배 · 버튼 사라짐)

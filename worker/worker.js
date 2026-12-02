@@ -18,6 +18,7 @@
 const DEFAULT_ORIGINS = ['https://360-degree-parallax.github.io', 'http://localhost:8000', 'http://127.0.0.1:8000'];
 const ANTHROPIC = 'https://api.anthropic.com';
 const NOVELAI = 'https://image.novelai.net';
+const NAI_PATHS = { '/ai/generate-image': NOVELAI, '/ai/upscale': 'https://api.novelai.net' };  // 중계하는 NovelAI 경로 → 주소(업스케일은 api.novelai.net)
 const enc = new TextEncoder();
 
 const list = (v, d) => (v ? String(v).split(',').map(s => s.trim()).filter(Boolean) : d);
@@ -119,10 +120,10 @@ async function toAnthropic(req, env, path, h) {
 
 async function toNovelAI(req, env, path, h) {
   if (!env.NOVELAI_TOKEN) return fail(503, 'not_configured', 'NovelAI 중계가 꺼져 있어요(NOVELAI_TOKEN 없음)', h);
-  if (req.method !== 'POST' || path !== '/ai/generate-image') return fail(404, 'not_found', '중계하지 않는 경로예요', h);
+  if (req.method !== 'POST' || !NAI_PATHS[path]) return fail(404, 'not_found', '중계하지 않는 경로예요', h);
   const r = await readBody(req, 24 << 20);
   if (r.tooBig) return fail(413, 'too_large', '요청이 너무 커요(24MB 넘음)', h);
-  const res = await fetch(NOVELAI + path, { method: 'POST', body: r.buf, headers: {
+  const res = await fetch(NAI_PATHS[path] + path, { method: 'POST', body: r.buf, headers: {
     'Content-Type': 'application/json', Authorization: `Bearer ${env.NOVELAI_TOKEN}`, Origin: 'https://novelai.net', Referer: 'https://novelai.net/' } });
   return relay(res, h, ['content-type', 'content-disposition', 'retry-after']);
 }

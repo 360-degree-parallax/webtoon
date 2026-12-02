@@ -689,12 +689,21 @@ function remapCuts(si,mutate){const sc=SCENES[si];
 const moveMap=(n,f)=>Object.fromEntries([...Array(n).keys()].map(k=>[k,f(k)]));
 function cutCount(si,ps){return ps.filter((p,i)=>cutImg(si,i,p)).length}
 async function attachCut(file,i){if(!file||!file.type.startsWith('image/'))return;const p=state.panels[+i];if(!p)return;const im=await shrink(file,1380);
-  const o={id:cutId(SCENES[SCUR].id,+i),kind:'cutimg',scene:SCENES[SCUR].id,idx:+i,sig:p.key,src:im.src,w:im.w,h:im.h};if(file.naiOrig){o.orig=file;o.ow=file.naiOrig.w;o.oh=file.naiOrig.h}IMG.cut[o.id]=o;await idb.put(o)}
+  const o={id:cutId(SCENES[SCUR].id,+i),kind:'cutimg',scene:SCENES[SCUR].id,idx:+i,sig:p.key,src:im.src,w:im.w,h:im.h};if(file.naiOrig){o.orig=file;o.ow=file.naiOrig.w;o.oh=file.naiOrig.h;if(file.naiOrig.up)o.up=file.naiOrig.up}IMG.cut[o.id]=o;await idb.put(o)}
 // NovelAI로 만든 그림은 원본(PNG, 긴 쪽 ≈1400)을 record.orig에 같이 둠 → 「원본 받기」
-const origBtn=(store,key,r)=>r&&r.orig instanceof Blob?`<button type="button" class="link ct-orig" data-origdl="${store}" data-k="${esc(key)}" title="NovelAI가 만든 원본 PNG${r.ow?` ${r.ow}×${r.oh}`:''}을 받아요">원본 받기${r.ow?` <small>${r.ow}×${r.oh}</small>`:''}</button>`:'';
+const origBtn=(store,key,r)=>r&&r.orig instanceof Blob?`<button type="button" class="link ct-orig" data-origdl="${store}" data-k="${esc(key)}" title="원본 PNG${r.ow?` ${r.ow}×${r.oh}`:''}을 받아요">원본 받기${r.ow?` <small>${r.ow}×${r.oh}${r.up?' · 2배':''}</small>`:''}</button>${r.up?'':naiBusyBtn(`up:${store}:${key}`,'2배 키우기',`data-naiup="${store}" data-k="${esc(key)}" data-naigenkey="up:${esc(store)}:${esc(key)}"`).replace('class="tpill','class="tpill ct-up').replace(/title="[^"]*"/,'title="NovelAI 업스케일로 원본을 가로·세로 2배로 키워요 · Anlas가 들어요 · 화면 그림은 그대로, 원본 받기가 2배 크기로"')}`:'';
+// NovelAI 업스케일로 원본을 정확히 2배로: 입력이 1024×1024 픽셀을 넘으면 줄여서 4배로 키운 뒤 2배 크기로 맞춤(NovelAI 업스케일 입력 한도)
+const NAI_UP_MAX=1024*1024;
+async function naiUp(store,key){const M=store==='char'?IMG.char:store==='draft'?IMG.draft:IMG.cut,r=M[key];if(!r)return;
+  const src=r.orig instanceof Blob?r.orig:await (await fetch(r.src)).blob(),im=await createImageBitmap(src),W=im.width,H=im.height,TW=W*2,TH=H*2;
+  let iw=W,ih=H,scale=2;if(W*H>NAI_UP_MAX){const k=Math.sqrt(NAI_UP_MAX/(W*H));iw=Math.max(8,Math.floor(W*k/8)*8);ih=Math.max(8,Math.floor(H*k/8)*8);scale=4}
+  const c=document.createElement('canvas');c.width=iw;c.height=ih;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,iw,ih);const b64=c.toDataURL('image/png').split(',')[1];
+  await naiRun(`up:${store}:${key}`,{upscale:{image:b64,width:iw,height:ih,scale}},async f=>{const big=await createImageBitmap(f);let out=f;
+    if(big.width!==TW||big.height!==TH){const d=document.createElement('canvas');d.width=TW;d.height=TH;const h=d.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(big,0,0,TW,TH);out=await new Promise(ok=>d.toBlob(ok,'image/png'))}
+    const rec=M[key];if(!rec)return;rec.orig=new File([out],`${key}-x2.png`,{type:'image/png'});rec.ow=TW;rec.oh=TH;rec.up=2;await idb.put(rec);toast(`2배로 키웠어요 · ${TW}×${TH} · 원본 받기로 받아요`,2600);if(typeof renderConti==='function'&&VIEW==='layout')renderConti()})}
 function origDownload(store,key){const r=(store==='char'?IMG.char:store==='draft'?IMG.draft:IMG.cut)[key];if(!r||!(r.orig instanceof Blob)){toast('원본이 없어요 · NovelAI로 만든 그림만 원본을 받을 수 있어요');return}
   const u=URL.createObjectURL(r.orig),a=document.createElement('a');a.href=u;a.download=`${(SCENES[SCUR]?.title||'webtoon').replace(/[\\/:*?"<>|]+/g,'').slice(0,30)}-${store==='char'?key+'-시트':(r.idx!=null?`컷${r.idx+1}`:'컷')+(store==='draft'?'-초안':'')}-${r.ow||''}x${r.oh||''}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-origdl]');if(!b)return;e.preventDefault();e.stopPropagation();origDownload(b.dataset.origdl,b.dataset.k)},true);
+document.addEventListener('click',e=>{const u=e.target.closest('[data-naiup]');if(u){e.preventDefault();e.stopPropagation();naiUp(u.dataset.naiup,u.dataset.k);return}const b=e.target.closest('[data-origdl]');if(!b)return;e.preventDefault();e.stopPropagation();origDownload(b.dataset.origdl,b.dataset.k)},true);
 async function attachCuts(files,from){files=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   // 칸을 지정하면 그 컷부터 차례로 덮어쓰고, 지정하지 않으면 빈 컷만 앞에서부터 채운다
   const slots=from!=null?state.panels.map((_,k)=>k).filter(k=>k>=from):state.panels.map((p,k)=>cutImg(SCUR,k,p)?-1:k).filter(k=>k>=0);
@@ -2673,7 +2682,8 @@ async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;const again=()=>
   const API=window.RoughNaiApi;if(!API){toast('NovelAI 모듈을 불러오지 못했어요');return}
   const st=t=>{NAI_GEN.set(key,t);const b=document.querySelector(`[data-naigenkey="${CSS.escape(key)}"]`);if(b)b.innerHTML=`<i class="spin" aria-hidden="true"></i>${esc(t)}`};
   NAI_GEN.set(key,'준비 중');renderConti();
-  try{const c=API.cost(API.payload(opts));st(`생성 중 · ${costTxt(c)}`);const blob=await API.generate(NAIKEY,opts,{onStatus:st}),pp=API.payload(opts).parameters,f=new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'});f.naiOrig={w:pp.width,h:pp.height};await done(f);toast('NovelAI 그림을 넣었어요')}
+  try{if(opts.upscale){st('업스케일 중');const blob=await API.upscale(NAIKEY,opts.upscale,{onStatus:st});await done(new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'}));return}
+    const c=API.cost(API.payload(opts));st(`생성 중 · ${costTxt(c)}`);const blob=await API.generate(NAIKEY,opts,{onStatus:st}),pp=API.payload(opts).parameters,f=new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'});f.naiOrig={w:pp.width,h:pp.height};await done(f);toast('NovelAI 그림을 넣었어요')}
   catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401){if(err.pass||SV)SP?.prompt(err.message).then(ok=>ok&&passApply());else openNaiKey()}}
   finally{NAI_GEN.delete(key);if(VIEW==='layout')renderConti()}}
 // 예상 비용 표시: Opus 무료 조건(1024×1024 이하·28단계·1장·캐릭터 참고 없음)이면 「Opus 무료」, 아니면 「약 n Anlas」
@@ -3632,7 +3642,7 @@ async function drawDraftAll(){const todo=state.panels.map((p,i)=>i).filter(i=>dI
 async function drawRegenCut(i,req){setCtNote(i,req);if(!dImg(i,'sketch')){toast('먼저 이 컷 스케치를 넣어 주세요');return}if(needKey()){openKey(()=>drawRegenCut(i,req));return}if(DW_INFER)return;
   DW_INFER=true;renderConti();let sketches=[];try{sketches=[{n:i+1,kind:refMode(i),data:await sketchJpeg(dImg(i,'sketch').src,refMode(i)==='ref'?1024:768),media:'image/jpeg'}]}catch(_){}
   const ok=await naiRefine({gen:'nai',merge:true,only:[i+1],sketches,skSig:{[i+1]:skSig(i)},then:()=>drawRegenCut(i,req)});DW_INFER=false;renderConti();if(ok)await drawDraft(i,true)}
-async function drawUseDraft(i){const d=dImg(i,'draft');if(!d)return;const b=d.orig instanceof Blob?d.orig:await (await fetch(d.src)).blob(),f=new File([b],`cut-${i+1}-draft.png`,{type:b.type||'image/png'});if(d.orig instanceof Blob)f.naiOrig={w:d.ow,h:d.oh};await attachCuts([f],i);toast(`${i+1}번 컷 그림을 NovelAI 초안으로 정했어요 · SD 완성을 넣으면 바꿔요`);renderConti()}
+async function drawUseDraft(i){const d=dImg(i,'draft');if(!d)return;const b=d.orig instanceof Blob?d.orig:await (await fetch(d.src)).blob(),f=new File([b],`cut-${i+1}-draft.png`,{type:b.type||'image/png'});if(d.orig instanceof Blob)f.naiOrig={w:d.ow,h:d.oh,up:d.up};await attachCuts([f],i);toast(`${i+1}번 컷 그림을 NovelAI 초안으로 정했어요 · SD 완성을 넣으면 바꿔요`);renderConti()}
 async function drawUseRough(i){const r=IMG.rough[roughId(SCENES[SCUR].id,i)];if(!r)return;const b=await (await fetch(r.src)).blob();await drawAttach(new File([b],`cut-${i+1}-rough.png`,{type:b.type||'image/png'}),`${i}|sketch`)}
 async function drawBulkSketch(files){const fs=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));const n=state.panels.length;let k=0;
   for(const f of fs){while(k<n&&dImg(k,'sketch'))k++;if(k>=n)break;await drawAttach(f,`${k}|sketch`,false);k++}toast(`스케치 ${Math.min(fs.length,n)}장을 빈 컷에 넣었어요 · Claude가 한 번에 읽고 NovelAI 초안을 차례로 만들어요`,2600);drawDraftAll()}

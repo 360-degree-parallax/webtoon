@@ -69,9 +69,9 @@
   // 사이트 비번(pass.js)으로 들어왔으면 token = 'pass:site' → 중계 서버로(NovelAI 토큰은 중계 서버에만 있음)
   const SP = () => (typeof globalThis !== 'undefined' ? globalThis.SitePass : null);
   const viaPass = token => !!SP()?.isPass(token);
-  async function post(url, token, body, signal) {
+  async function post(url, token, body, signal, path = PATH) {
     const pass = viaPass(token);
-    const r = await (pass ? SP().fetch : fetch)(pass ? SP().PROXY + '/nai' + PATH : url, { method: 'POST', headers: pass ? { 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal });
+    const r = await (pass ? SP().fetch : fetch)(pass ? SP().PROXY + '/nai' + path : url, { method: 'POST', headers: pass ? { 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal });
     if (!r.ok) { let m = '', type = ''; try { const t = await r.text(); try { const j = JSON.parse(t); m = j.message || j.error?.message || ''; type = j.error?.type || ''; } catch (_) { m = t.slice(0, 200); } } catch (_) {}
       const head = pass && type ? '' : (ERR[r.status] || 'NovelAI 오류 ' + r.status);
       const e = new Error([head, m].filter(Boolean).join(' · ')); e.status = r.status; e.pass = pass && r.status === 401; throw e; }
@@ -92,6 +92,22 @@
     onStatus?.('그림 받는 중');
     return new Blob([await unzipFirst(buf)], { type: 'image/png' });
   }
+  // 업스케일(2배·4배) → PNG Blob. { image(base64 PNG), width, height, scale } · api.novelai.net/ai/upscale (Anlas가 듦)
+  const UPSCALE = 'https://api.novelai.net/ai/upscale';
+  async function upscale(token, { image, width, height, scale = 2 }, { onStatus, signal } = {}) {
+    if (!token) throw new Error('NovelAI 토큰을 먼저 넣어 주세요');
+    const body = { image, width, height, scale }; onStatus?.('NovelAI에 보내는 중(업스케일)');
+    let buf;
+    try { buf = await post(UPSCALE, token, body, signal, '/ai/upscale'); }
+    catch (e) {
+      if (e.status || e.name === 'AbortError' || viaPass(token)) throw e;
+      const local = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      if (!local) { const x = new Error('브라우저가 NovelAI 호출을 막았어요(CORS) · 로컬 서버로 열면 돼요: python3 rough/serve.py'); x.cors = true; throw x; }
+      onStatus?.('로컬 서버를 거쳐 보내는 중'); buf = await post('/nai-proxy/ai/upscale', token, body, signal, '/ai/upscale');
+    }
+    onStatus?.('그림 받는 중');
+    return new Blob([await unzipFirst(buf)], { type: 'image/png' });
+  }
   // 캐릭터 참고 그림: 웹사이트처럼 정해진 크기(세로 1024×1536 · 가로 1536×1024 · 정사각 1472×1472) 캔버스에 비율 유지로 넣고 PNG base64(브라우저 전용)
   async function refImage(src) {
     const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -100,5 +116,5 @@
     const k = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
     return c.toDataURL('image/png').split(',')[1];
   }
-  Object.assign(A, { payload, cost, unzipFirst, generate, refImage, size, MODEL });
+  Object.assign(A, { payload, cost, unzipFirst, generate, upscale, refImage, size, MODEL });
 })(typeof module !== 'undefined' ? module.exports : (window.RoughNaiApi = {}));

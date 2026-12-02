@@ -257,6 +257,15 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   assert(sent.length > n2 && Math.abs(sent[sent.length - 1].parameters.strength - 0.7) < 1e-9 && await ev(() => refMode(0) === 'sketch' && JSON.stringify(window._dsk) === '["1:image/jpeg"]'), '스케치로 바꾸면 Claude가 스케치로 다시 읽고 세기 0.7');
   await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
   assert(await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)], c = cutImg(SCUR, 0, state.panels[0]); return d.orig instanceof Blob && Math.max(d.ow, d.oh) === 1408 && c.orig instanceof Blob && c.ow === d.ow && !!document.querySelector('#conti [data-origdl="draft"]') && !!document.querySelector('#conti [data-origdl="cut"]'); }), 'NovelAI 초안 원본 보관(긴 쪽 1408) → 컷 그림으로 써도 원본 유지 · 원본 받기');
+  // NovelAI 업스케일 2배: 원본을 정확히 2배로(초안) → 버튼 사라지고 원본 받기 크기 2배
+  const upReq = [];
+  await p.route('https://api.novelai.net/**', route => { const r = route.request(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); upReq.push([new URL(r.url()).pathname, JSON.parse(r.postData())]); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); });
+  const up0 = await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)]; return [d.ow, d.oh]; });
+  await ev(() => document.querySelector(`#conti [data-naiup="draft"][data-k="${draftId(SCENES[SCUR].id, 0)}"]`).click());
+  await p.waitForFunction(() => IMG.draft[draftId(SCENES[SCUR].id, 0)].up === 2, null, { timeout: 8000 }); await p.waitForTimeout(300);
+  const up1 = await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)]; return { ow: d.ow, oh: d.oh, btn: !!document.querySelector(`#conti [data-naiup="draft"][data-k="${draftId(SCENES[SCUR].id, 0)}"]`), blob: d.orig instanceof Blob }; });
+  assert(upReq.length === 1 && upReq[0][0] === '/ai/upscale' && upReq[0][1].scale === 2 && upReq[0][1].image.length > 20 && up1.ow === upReq[0][1].width * 2 && up1.oh === upReq[0][1].height * 2 && up1.blob && !up1.btn, 'NovelAI 2배 키우기(업스케일) → 원본 2배 · 버튼 사라짐 ' + JSON.stringify({ up0, up1, req: upReq[0] && { ...upReq[0][1], image: 'x' } }));
   // SD WebUI API: 연결 확인 → SD로 생성(txt2img 방식 A: 초벌 = ControlNet 이미지, Hires) → ③에 원본 PNG
   const sdReq = [];
   await p.route('http://sd.test:7860/**', route => { const r = route.request(), u = new URL(r.url()), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };

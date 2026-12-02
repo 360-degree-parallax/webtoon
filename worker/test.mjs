@@ -104,6 +104,15 @@ await t('NovelAI 중계: 토큰을 붙임', async () => {
   assert.equal(calls[0].url, 'https://image.novelai.net/ai/generate-image');
   assert.equal(calls[0].init.headers.Authorization, 'Bearer ' + env.NOVELAI_TOKEN);
 });
+await t('NovelAI 업스케일 중계: api.novelai.net로', async () => {
+  calls.length = 0;
+  const r = await req('/nai/ai/upscale', { method: 'POST', body: { image: 'x', width: 8, height: 8, scale: 2 }, headers: { 'x-site-pass': token } });
+  assert.equal(r.status, 200);
+  assert.equal(calls[0].url, 'https://api.novelai.net/ai/upscale');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer ' + env.NOVELAI_TOKEN);
+  const bad = await req('/nai/ai/augment-image', { method: 'POST', body: {}, headers: { 'x-site-pass': token } });
+  assert.equal(bad.status, 404);
+});
 await t('키가 없는 서비스는 꺼짐', async () => {
   const e2 = { ...env, NOVELAI_TOKEN: '' };
   const r = await worker.fetch(new Request('https://w.dev/nai/ai/generate-image', { method: 'POST', body: '{}', headers: { origin: ORIGIN, 'x-site-pass': token } }), e2);
