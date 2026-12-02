@@ -1605,3 +1605,23 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
   - 직접 넣은 그림과 회차 백업으로 불러온 그림에는 원본이 없음(버튼 안 보임)
 - 브라우저 회귀 테스트: 크기(긴 쪽 1408 · 비율 · 64 배수) · 시트 원본 보관 · 원본 받기 파일 이름 · 초안 → 컷 그림 원본 유지
 - 실제 NovelAI로 1408 생성은 돌려 보지 못함(최대 크기·Anlas 계산은 앞서 쓰던 공식 그대로)
+
+## 173. 그림 작업 탭 — Stable Diffusion WebUI API로 바로 생성(2026-12-02)
+작가 요청: WebUI API(`…:7860/sdapi/v1/`)로 작업. §163 3단계(WebUI 바로 연결)를 구현
+
+### 연결
+- SD 공통 세팅 맨 위 「WebUI API 주소」(이 브라우저에만 저장, 저장소에는 안 들어감) + 「연결 확인」: `/sdapi/v1/options`(지금 체크포인트) · `/controlnet/model_list`(ControlNet 모델 이름, 해시까지 맞춤) · `/sdapi/v1/scripts`(ADetailer 있는지). 체크포인트가 공통 세팅과 다르면 알림만(툴은 바꾸지 않음 — 공용 서버라서)
+- https 사이트(GitHub Pages)에서는 브라우저가 http WebUI(사내망 주소)를 막음 → 내 컴퓨터에서 `python3 rough/serve.py --sd http://주소:7860`으로 열면 `/sd-proxy/…`로 중계(같은 주소라 CORS도 없음). 툴이 중계를 스스로 찾음(`/sd-proxy/__ping`)
+- 주소로 바로 부를 때는 WebUI를 `--api --cors-allow-origins=…`로 켜야 함. CSP connect-src에 `http://localhost:*` · `http://127.0.0.1:*` · `http(s)://*:7860` 추가
+
+### 생성
+- 컷 카드 SD 마감 「SD로 생성」(연결 주소가 있을 때, 주 버튼) · 머리 줄 「모든 컷 SD 마감」(초안이 있고 마감이 없는 컷을 차례로, 실패하면 멈춤)
+- 요청은 「설정 통째로 복사」와 같은 값: 포지티브·네거티브(SD 작업 DB로 조립) · Steps · Sampler · Schedule type · CFG · 크기 · seed -1
+  - txt2img(방식 A ①②): Hires(업스케일러 · 배율 · 디노이즈), ControlNet 이미지 = ② 초안(원본 PNG가 있으면 원본)
+  - img2img(방식 B ③⑧⑨ · ⑩ 합성 마무리는 ③ 그림): init = 초안, 디노이즈 = 프리셋, ControlNet 이미지도 같은 그림
+  - ControlNet: 전처리기 · 모델 · Weight · 시작/끝 · Pixel Perfect · Crop and Resize · Balanced
+  - ADetailer: 켜는 컷만(모델 · 프롬프트 · 네거티브 · confidence · top k 1 · 디노이즈)
+  - 인페인트 프리셋(④~⑦)은 마스크가 필요해 버튼을 끄고 WebUI에서 직접(설정 복사)
+- 진행률(`/sdapi/v1/progress`)을 버튼에 표시. 결과 PNG는 ③에 넣고 원본(실제 픽셀 크기)을 보관해 「원본 받기」
+- 브라우저 회귀 테스트(가짜 WebUI): 연결 확인 · ② → txt2img(Hires · ControlNet 0.55/0~0.45 · ADetailer 끔) · ③ → img2img(0.6 · ControlNet 0.8 · ADetailer 켬) · 결과 원본. serve.py `--sd` 중계는 가짜 WebUI로 GET·POST 확인
+- 작가의 실제 WebUI로는 돌려 보지 못함(이 작업 환경에서 사내망 주소에 닿지 않음). 확장 버전에 따라 ControlNet·ADetailer 인자 이름이 다를 수 있음

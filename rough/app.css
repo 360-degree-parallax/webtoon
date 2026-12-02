@@ -1624,3 +1624,5 @@ body.rimp-on .toast{z-index:2147483600}
   #conti .dw-fin{padding:16px 14px}#conti .dw-copy{width:100%}#conti .dw-copy .tpill{flex:1}#conti .dw-spec{grid-template-columns:repeat(3,minmax(0,1fr))}#conti .dw-spec dd{font-size:15px}#conti .dw-det>summary{padding:14px 16px}#conti .dw-detb{padding:0 16px 16px}}
 
 #conti .ct-orig{font-size:13px;white-space:nowrap}#conti .ct-orig small{color:var(--tg5);font-size:11.5px;margin-left:2px}
+#conti .dw-apirow{display:flex;gap:8px}#conti .dw-apirow input{flex:1;min-width:0;box-sizing:border-box;height:40px;padding:0 12px;border:0;border-radius:10px;background:var(--tg1);color:var(--tg9);font:14px var(--font)}#conti .dw-apirow .tpill{height:40px;white-space:nowrap}
+#conti .dw-ai .tpill{height:32px;font-size:13.5px;padding:0 12px;margin-left:6px}

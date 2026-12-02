@@ -3310,7 +3310,7 @@ const saveSdBase=()=>{try{localStorage.setItem('rough-sd-base',JSON.stringify(SD
 function ctTabs(){const cur=CT_TAB||'prompt';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${[['prompt','프롬프트'],['draw','그림 작업']].map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
 
 // ---------- SD 공통 세팅(사내 공통값 · 은휘 가이드 기준, 작성자 기억 기준 — 팀 확인 후 확정 필요) ----------
-const SD_COM_DEF={ckpt:'cwd_v1.safetensors',vae:'cwd_vae_v1.safetensors',sampler:'Euler a',sched:'SGM Uniform',steps:28,cfg:5.5,hrUp:'R-ESRGAN 4x+ Anime6B',hrScale:1.2,hrDn:0.3,cnMod:'lineart_anime',cnModel:'cwd_controllnet_v2',adModel:'face_yolov8n.pt',adConf:0.6,
+const SD_COM_DEF={api:'',ckpt:'cwd_v1.safetensors',vae:'cwd_vae_v1.safetensors',sampler:'Euler a',sched:'SGM Uniform',steps:28,cfg:5.5,hrUp:'R-ESRGAN 4x+ Anime6B',hrScale:1.2,hrDn:0.3,cnMod:'lineart_anime',cnModel:'cwd_controllnet_v2',adModel:'face_yolov8n.pt',adConf:0.6,
   loras:'<lora:checkpoint-e22_s286:0.6>, <lora:checkpoint-e32_s352:0.2>',
   neg:(window.SD_DB&&SD_DB.kit&&SD_DB.kit.eunhwi&&SD_DB.kit.eunhwi.neg)||'(text:1.4), (speech bubble:1.4), letters, lowres, bad anatomy, (bad hands:1.3), (worst quality, bad quality:1.2), jpeg artifacts, signature, watermark',
   adNeg:'(eyeliner:1.2), (smoky eyes:1.2), makeup, (glossy lips:1.2), (white eyelashes:1.3), (fang:1.3), (evil smile:1.2), expressionless, (constricted pupils:1.2), green eyes, multicolored eyes, heterochromia, (shadow on face:1.1), (branch:1.4), (flower:1.4), facial mark, mole, realistic, lowres',
@@ -3518,6 +3518,48 @@ const SD_TIP={A:['구도가 초벌과 너무 다름 → Weight 올리기','그�
   B:['그림체가 덜 바뀜 → 디노이즈 올리기','구도가 무너짐 → Weight 올리기(0.7~0.8)','그림이 뻣뻣함 → Weight 내리기'],
   inp:['그림체가 덜 바뀜 → 디노이즈 +0.05','각도가 틀어짐 → 디노이즈 −0.05','파일 이름의 스텝이 1이 아니면 그림 전체가 다시 그려진 것']};
 
+// ---------- SD WebUI API(그림 작업 「SD로 생성」) ----------
+// 주소: 공통 세팅의 「WebUI API 주소」(브라우저에 저장) 또는 rough/serve.py --sd 주소 중계(/sd-proxy). https 사이트는 http WebUI를 브라우저가 막아서 중계를 씀
+var SD_CONN={state:'',msg:'',model:'',cn:[],ad:false,proxy:false,target:''},SD_BUSY=new Map();
+(async()=>{if(location.protocol!=='http:')return;try{const r=await fetch('/sd-proxy/__ping');if(r.ok){const j=await r.json();SD_CONN.proxy=true;SD_CONN.target=j.target||'';if(typeof VIEW!=='undefined'&&VIEW==='layout')renderConti()}}catch(_){}})();
+const sdBase=()=>SD_CONN.proxy?'/sd-proxy':String(SDCOM.api||'').trim().replace(/\/+$/,'').replace(/\/sdapi\/v1$/,'');
+const sdMixed=()=>!SD_CONN.proxy&&location.protocol==='https:'&&/^http:/i.test(SDCOM.api||'')&&!/^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(SDCOM.api||'');
+async function sdApi(path,body){const b=sdBase();if(!b)throw new Error('공통 세팅에 WebUI API 주소를 넣어 주세요');let r;
+  try{r=await fetch(b+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new Error(sdMixed()?'https 사이트에서는 브라우저가 http WebUI 주소를 막아요 · 내 컴퓨터에서 python3 rough/serve.py --sd 주소 로 열어 주세요':'WebUI에 닿지 못했어요 · WebUI를 --api로 켰는지, 다른 주소에서 부르면 --cors-allow-origins도 켰는지 확인해 주세요')}
+  if(!r.ok){const t=await r.text().catch(()=>'');throw new Error(`WebUI 오류 ${r.status}${t?' · '+t.replace(/\s+/g,' ').slice(0,160):''}`)}return r.json()}
+async function sdCheck(){SD_CONN.state='busy';SD_CONN.msg='연결 확인 중…';renderConti();
+  try{const o=await sdApi('/sdapi/v1/options');SD_CONN.model=o.sd_model_checkpoint||'';
+    try{const m=await sdApi('/controlnet/model_list');SD_CONN.cn=m.model_list||[]}catch(_){SD_CONN.cn=[]}
+    try{const sc=await sdApi('/sdapi/v1/scripts');SD_CONN.ad=[...(sc.txt2img||[]),...(sc.img2img||[])].some(n=>/adetailer/i.test(n))}catch(_){SD_CONN.ad=false}
+    const warn=[],ck=String(SDCOM.ckpt||'').replace(/\.safetensors$/,'');if(ck&&SD_CONN.model&&!SD_CONN.model.includes(ck))warn.push(`체크포인트가 ${SD_CONN.model}이에요(공통 세팅 ${SDCOM.ckpt}) — 툴은 바꾸지 않아요`);
+    if(!SD_CONN.cn.length)warn.push('ControlNet 모델 목록을 못 받았어요');else if(!SD_CONN.cn.some(m=>m.startsWith(SDCOM.cnModel)))warn.push(`ControlNet 모델 ${SDCOM.cnModel}이 목록에 없어요`);if(!SD_CONN.ad)warn.push('ADetailer를 못 찾았어요');
+    SD_CONN.state='ok';SD_CONN.msg=`연결됨 · ${SD_CONN.model||'모델 ?'}${warn.length?' · '+warn.join(' · '):''}`}
+  catch(e){SD_CONN.state='err';SD_CONN.msg=e.message}renderConti()}
+const sdCnModel=()=>{const w=String(SDCOM.cnModel||'');return SD_CONN.cn.find(m=>m===w)||SD_CONN.cn.find(m=>m.startsWith(w))||w};
+async function imgB64(src){const b=src instanceof Blob?src:await (await fetch(src)).blob();return await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(b)})}
+// 컷 프리셋 → WebUI API 요청(txt2img = 방식 A: 초벌은 ControlNet 이미지로 · img2img = 방식 B: 초벌을 init + ControlNet) — 「설정 통째로 복사」와 같은 값
+function sdPayload(x,P,b64){const C=SDCOM,f=sdFin(x,P),ad=sdAd(x,P),[w,h]=sdSize(x,P);
+  const pl={prompt:f.pos,negative_prompt:f.neg,steps:+C.steps,sampler_name:C.sampler,scheduler:C.sched,cfg_scale:+C.cfg,width:w,height:h,seed:-1,batch_size:1,n_iter:1,send_images:true,save_images:false,alwayson_scripts:{}};
+  if(P.tab==='txt2img'){if(P.hires)Object.assign(pl,{enable_hr:true,hr_upscaler:C.hrUp,hr_scale:+C.hrScale,denoising_strength:+C.hrDn,hr_second_pass_steps:0})}
+  else Object.assign(pl,{init_images:[b64],denoising_strength:P.dn,resize_mode:1});
+  if(P.cn)pl.alwayson_scripts.controlnet={args:[{enabled:true,module:C.cnMod,model:sdCnModel(),weight:P.cn[0],guidance_start:P.cn[1],guidance_end:P.cn[2],pixel_perfect:true,resize_mode:'Crop and Resize',control_mode:'Balanced',image:b64}]};
+  if(ad.on)pl.alwayson_scripts.ADetailer={args:[true,false,{ad_model:C.adModel,ad_prompt:f.adPos,ad_negative_prompt:f.adNeg,ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:ad.dn,ad_inpaint_only_masked:true}]};
+  return pl}
+const pngSize=u8=>u8.length>24&&u8[1]===80?[(u8[16]<<24|u8[17]<<16|u8[18]<<8|u8[19])>>>0,(u8[20]<<24|u8[21]<<16|u8[22]<<8|u8[23])>>>0]:[0,0];
+async function sdGen(i){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),src=P.id==='merge'?dImg(i,'final'):dImg(i,'draft')||dImg(i,'final');
+  if(P.tab==='inpaint'){toast('인페인트 프리셋은 마스크가 필요해서 WebUI에서 직접 해 주세요 · 「설정 통째로 복사」를 쓰세요',3200);return false}
+  if(!src){toast('먼저 ② NovelAI 초안을 만들어 주세요');return false}if(SD_BUSY.has(i))return false;
+  SD_BUSY.set(i,'보내는 중');renderConti();let poll,ok=false;
+  try{const b64=await imgB64(src.orig instanceof Blob?src.orig:src.src),pl=sdPayload(x,P,b64);
+    poll=setInterval(async()=>{try{const g=await sdApi('/sdapi/v1/progress?skip_current_image=true');SD_BUSY.set(i,`생성 중 ${Math.round((g.progress||0)*100)}%`);const el=document.querySelector(`[data-sdgen="${i}"]`);if(el)el.innerHTML=`<i class="spin" aria-hidden="true"></i>${SD_BUSY.get(i)}`}catch(_){}},1500);
+    const r=await sdApi(P.tab==='txt2img'?'/sdapi/v1/txt2img':'/sdapi/v1/img2img',pl),img=(r.images||[])[0];if(!img)throw new Error('WebUI가 그림을 돌려주지 않았어요');
+    const bin=Uint8Array.from(atob(img),c=>c.charCodeAt(0)),[w,h]=pngSize(bin),f=new File([bin],`cut-${i+1}-sd.png`,{type:'image/png'});f.naiOrig={w,h};
+    await attachCuts([f],i);ok=true;toast(`${i+1}번 컷 ${P.no} ${P.name}로 SD 마감 그림을 ③에 넣었어요`)}
+  catch(e){toast(e.message,4500)}finally{clearInterval(poll);SD_BUSY.delete(i);renderConti()}return ok}
+async function sdGenAll(){const todo=naiCuts().filter(x=>dImg(x.i,'draft')&&!dImg(x.i,'final')&&sdpOf(x).tab!=='inpaint').map(x=>x.i);if(!todo.length){toast('초안이 있고 SD 마감이 없는 컷이 없어요');return}
+  for(const i of todo){if(!(await sdGen(i)))break}}  // WebUI는 한 번에 하나 — 차례로, 실패하면 멈춤
+
 // ---------- 그림 칸 ----------
 const dImg=(i,kind)=>{const sid=SCENES[SCUR].id;return kind==='sketch'?IMG.sketch[sketchId(sid,i)]:kind==='draft'?IMG.draft[draftId(sid,i)]:cutImg(SCUR,i,state.panels[i])};
 // ① 칸 그림이 색이 있는 초안(레퍼런스)인지 선화 스케치인지: 채도 있는 화소가 12% 넘으면 레퍼런스
@@ -3632,7 +3674,9 @@ function sdDictView(){const {h,r}=sdDictRows(),q=DW_DQ.trim().toLowerCase(),plai
 function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.layerCast||[]).map(c=>c.name)))],n=L.length;
   const nS=L.filter(x=>dImg(x.i,'sketch')).length,nD=L.filter(x=>dImg(x.i,'draft')).length,nF=L.filter(x=>dImg(x.i,'final')).length,pct=Math.round(nF/n*100);
   const C=SDCOM,comSum=`<b>SD 공통 세팅</b><span>${esc(C.sampler)} · ${esc(C.sched)} · ${C.steps} steps · CFG ${C.cfg} · ${esc(C.cnMod)}</span>`;
-  const com=`<div class="dw-com">${SD_COM_F.map(([k,t])=>`<label><span>${t}</span><input data-sdcom="${k}" value="${esc(String(C[k]))}" spellcheck="false"></label>`).join('')}</div>
+  const com=`<label class="dw-comt"><span>WebUI API 주소 <small>예: http://192.168.0.10:7860 · WebUI를 --api로 켜 두기 · 이 브라우저에만 저장</small></span><span class="dw-apirow"><input data-sdcom="api" value="${esc(String(C.api||''))}" placeholder="${SD_CONN.proxy?'serve.py 중계 사용 중':'http://주소:7860'}" spellcheck="false"${SD_CONN.proxy?' disabled':''}><button type="button" class="tpill" data-sdcheck${SD_CONN.state==='busy'?' disabled':''}>연결 확인</button></span></label>
+    <p class="dw-note">${SD_CONN.proxy?`serve.py 중계 사용 중 → ${esc(SD_CONN.target)} · `:''}${SD_CONN.msg?esc(SD_CONN.msg):'연결하면 컷마다 「SD로 생성」으로 WebUI에서 바로 만들어 ③에 넣어요'}${sdMixed()?' · <b>https 사이트에서는 http WebUI를 브라우저가 막아요 — 내 컴퓨터에서 <code>python3 rough/serve.py --sd 주소</code>로 열어 주세요</b>':''}</p>
+    <div class="dw-com">${SD_COM_F.map(([k,t])=>`<label><span>${t}</span><input data-sdcom="${k}" value="${esc(String(C[k]))}" spellcheck="false"></label>`).join('')}</div>
     <label class="dw-comt"><span>LoRA <small>프롬프트에 없을 때만 붙여요</small></span><textarea rows="2" data-sdcom="loras" spellcheck="false">${esc(C.loras)}</textarea></label>
     <label class="dw-comt"><span>공통 네거티브 <small>캐릭터 네거티브가 비었을 때 써요 · 포지티브에 있는 태그는 자동으로 빼요</small></span><textarea rows="6" data-sdcom="neg" spellcheck="false">${esc(C.neg)}</textarea></label>
     <label class="dw-comt"><span>ADetailer 네거티브 <small>컷 소품은 (소품:1.4)로 자동 추가</small></span><textarea rows="3" data-sdcom="adNeg" spellcheck="false">${esc(C.adNeg)}</textarea></label>
@@ -3646,6 +3690,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     ${(()=>{const A=drawAiState(),t=A.at?new Date(A.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
       const msg=DW_INFER?'Claude가 스케치와 컷 글을 읽고 NovelAI 프롬프트를 뽑는 중… 컷이 많으면 1분 안팎':A.why==='ok'?`NovelAI 초안 프롬프트: <b>Claude 추론</b> · ${t}`:A.why==='stale'?'씬 글이 바뀌었어요 · 초안을 만들 때 Claude가 다시 추론해요':A.why==='gpt'?`${A.miss.length}컷은 NovelAI 태그가 없어요 · 초안을 만들 때 Claude가 한 번 추론해요`:A.why==='sketch'?`새 스케치 ${A.sk.length}컷 · 초안을 만들 때 Claude가 그 컷 스케치를 읽어요`:'스케치를 넣으면 Claude가 스케치와 컷 글을 읽고 NovelAI 프롬프트를 뽑아 초안을 바로 만들어요 · SD 마감은 그 결과를 가공만 해요';
       return `<p class="dw-ai${A.why==='ok'?' ok':''}">${msg}${DW_INFER?'':` <button type="button" class="link" data-dwinfer title="스케치 없이도 이 씬 NovelAI 초안 프롬프트를 지금 추론해요">${A.why==='ok'?'다시 추론':'지금 추론'}</button>`}</p>`})()}
+    ${sdBase()?`<p class="dw-ai${SD_CONN.state==='ok'?' ok':''}">SD WebUI: ${SD_CONN.state==='ok'?`<b>연결됨</b> · ${esc(SD_CONN.model||'')}`:SD_CONN.state==='err'?`<span class="ct-warn">${esc(SD_CONN.msg)}</span>`:SD_CONN.state==='busy'?'확인 중…':'연결 확인 전'} <button type="button" class="link" data-sdcheck>연결 확인</button>${SD_CONN.state==='ok'?` <button type="button" class="tpill" data-sdgenall>모든 컷 SD 마감</button>`:''}</p>`:''}
     <p class="ct-sub">${nF===n?'모든 컷을 SD로 마감했어요':`스케치 ${nS} · 초안 ${nD} · 완성 ${nF} — ${!nS?'컷마다 스케치만 넣어 주세요 · 초안과 SD 마감 프롬프트는 자동으로 만들어요':nD<nS?'스케치로 NovelAI 초안을 만드는 중이에요':'SD 마감 설정을 복사해 WebUI에서 다듬어 주세요'}`}</p>
     <div class="ct-progw"><div class="ct-prog" role="progressbar" aria-label="SD 완성 컷" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nF}"><i style="width:${pct}%"></i></div><span>${nF}/${n}</span></div></div>
     <nav class="ct-nav" aria-label="컷 이동"><div class="ct-dots">${L.map(({i})=>{const f=dImg(i,'final'),d=dImg(i,'draft'),s=dImg(i,'sketch');return `<button type="button" class="ct-dot${f?' on':''}${i===CT_CUR?' cur':''}" data-ctgo="${i}" title="${i+1}번 컷 · ${f?'완성':d?'초안까지':s?'스케치까지':'비어 있음'}">${f?'✓':i+1}</button>`}).join('')}</div>
@@ -3676,7 +3721,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
       ${(()=>{const D=draftOpts(x),ai=!!(o.ai&&String(o.base||'').trim());return dwDet(`${i}|n`,`<b>NovelAI 초안 프롬프트</b><span>${ai?(o.ai&&ainFor()?.cuts?.find(c=>c.n===i+1)?.sk?'Claude가 스케치를 읽고 뽑음':'Claude 추론'):'규칙 초안 · 스케치를 넣으면 Claude가 읽고 뽑아요'}${o.edited?' · 직접 수정':''}</span>`,`${gptBlk('기본 프롬프트',D.prompt,`${i}|base`)}${(o.chars||[]).map((c,k)=>gptBlk(`캐릭터 · ${esc(c.name)}`,D.chars?.[k]?.prompt||c.prompt,`${i}|char|${c.name}`)).join('')}${D.negative?gptBlk('Undesired Content',D.negative):''}<p class="dw-note">${refMode(i)==='ref'?`레퍼런스를 바탕 그림으로(img2img 세기 ${NAI_REF_STR.toFixed(2)} — 낮을수록 그대로)`:`스케치를 바탕 그림으로(img2img 세기 ${NAI_STR.toFixed(2)})`} · 말풍선 자리(negative space) 없이 · 그림체 태그는 끝에 붙여요</p>`,PE_OPEN.startsWith(`${i}|base`)||PE_OPEN.startsWith(`${i}|char|`))})()}
       <section class="dw-fin${next==='sd'?' dw-next':''}" aria-label="${i+1}번 컷 SD 마감">
         <div class="dw-fh"><div><h4>SD 마감 <span class="dw-pn">${P.no} ${P.name}</span>${next==='sd'?' <span class="dw-nx">다음 단계</span>':''}</h4><p>${picked&&P.id!==auto.id?`직접 고름 · 추천은 ${SDP_BY[auto.id].no} ${SDP_BY[auto.id].name} <button type="button" class="link" data-dwsdp="${i}" data-v="">추천으로</button>`:`추천 — ${esc(auto.why)}`}</p></div>
-          <div class="dw-copy"><button type="button" class="tpill done" data-dwcopy="${i}" data-k="all" title="프롬프트 + 네거티브 + 세팅 값(PNG Info 꼴) — WebUI 프롬프트 칸에 붙여 넣고 ↙를 누르면 칸에 채워져요"><span class="lg">설정 통째로 </span>복사</button><button type="button" class="tpill" data-dwcopy="${i}" data-k="prompt" title="포지티브 + Negative prompt 줄만">프롬프트만</button></div></div>
+          <div class="dw-copy">${sdBase()?(()=>{const b=SD_BUSY.get(i),no=P.tab==='inpaint'||!(dr||(P.id==='merge'&&fi));return `<button type="button" class="tpill done${b?' busy':''}" data-sdgen="${i}"${b||no?' disabled':''} title="${P.tab==='inpaint'?'인페인트는 마스크가 필요해서 WebUI에서 직접':!dr?'먼저 ② 초안을 만들어 주세요':`WebUI API로 ${P.no} ${P.name} 설정 그대로 만들어 ③에 넣어요`}">${b?`<i class="spin" aria-hidden="true"></i>${esc(b)}`:'SD로 생성'}</button>`})():''}<button type="button" class="tpill${sdBase()?'':' done'}" data-dwcopy="${i}" data-k="all" title="프롬프트 + 네거티브 + 세팅 값(PNG Info 꼴) — WebUI 프롬프트 칸에 붙여 넣고 ↙를 누르면 칸에 채워져요"><span class="lg">설정 통째로 </span>복사</button><button type="button" class="tpill" data-dwcopy="${i}" data-k="prompt" title="포지티브 + Negative prompt 줄만">프롬프트만</button></div></div>
         <div class="dw-chips" role="group" aria-label="컷 프리셋">${SDP.filter(q=>!q.post).map(chip).join('')}</div>
         <div class="dw-chips post" role="group" aria-label="후보정 프리셋"><span>후보정</span>${SDP.filter(q=>q.post).map(chip).join('')}</div>
         <div class="dw-opts">${(()=>{const T=sdCutTags(x),ca=sdCompAuto(x,T),cv=sdEdit(i,'sdcomp'),CL=SDK().comp||[],main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'sdexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'sdtone')||'';
@@ -3711,7 +3756,10 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
       SDBASE[nm]={kit:kb.dataset.kit,pos:`${K.front},\n{구도}, {표정},\n${K.face},\n{의상},\n${K.back}`,neg:K.neg};saveSdBase();DW_OPEN.add('base');renderConti();toast(`${nm}: ${K.name} 블록으로 채웠어요 · 컷마다 구도·표정·의상만 바뀌어요`,2600);return}
     const dt=t.closest('[data-sddt]');if(dt){DW_DT=dt.dataset.sddt;DW_OPEN.add('dict');renderConti();return}
     const dc=t.closest('[data-sdcp]');if(dc){copyText(dc.dataset.sdcp);return}
-    if(t.closest('[data-sdcomreset]')){SDCOM={...SD_COM_DEF};saveSdCom();renderConti();toast('SD 공통 세팅을 기본값으로 돌렸어요');return}
+    if(t.closest('[data-sdcheck]')){sdCheck();return}
+    const sg=t.closest('[data-sdgen]');if(sg){CT_CUR=+sg.dataset.sdgen;sdGen(+sg.dataset.sdgen);return}
+    if(t.closest('[data-sdgenall]')){sdGenAll();return}
+    if(t.closest('[data-sdcomreset]')){SDCOM={...SD_COM_DEF,api:SDCOM.api};saveSdCom();renderConti();toast('SD 공통 세팅을 기본값으로 돌렸어요');return}
     const c=t.closest('[data-dwcopy]');if(c){const i=+c.dataset.dwcopy,x=naiCuts()[i],P=sdpOf(x),all=c.dataset.k==='all';copyText(all?sdInfo(x,P):sdCopyP(x,P));CT_CUR=i;target={kind:'dslot',key:`${i}|final`};
       toast(all?`${i+1}번 컷 ${P.no} ${P.name} 설정을 복사했어요 · WebUI ${SD_TAB[P.tab]} 프롬프트 칸에 붙여 넣고 ↙ · 마감 그림은 Ctrl+V로 ③에`:`${i+1}번 컷 SD 프롬프트를 복사했어요 · 완성 그림을 Ctrl+V로 붙여 넣으면 ③에 들어가요`,3200);return}});
   el.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('[data-dwdet]'))return;const k=d.dataset.dwdet;if(d.open){DW_OPEN.add(k);DW_SHUT.delete(k)}else{DW_OPEN.delete(k);DW_SHUT.add(k)}},true);

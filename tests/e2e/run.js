@@ -257,6 +257,27 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   assert(sent.length > n2 && Math.abs(sent[sent.length - 1].parameters.strength - 0.7) < 1e-9 && await ev(() => refMode(0) === 'sketch' && JSON.stringify(window._dsk) === '["1:image/jpeg"]'), '스케치로 바꾸면 Claude가 스케치로 다시 읽고 세기 0.7');
   await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
   assert(await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)], c = cutImg(SCUR, 0, state.panels[0]); return d.orig instanceof Blob && Math.max(d.ow, d.oh) === 1408 && c.orig instanceof Blob && c.ow === d.ow && !!document.querySelector('#conti [data-origdl="draft"]') && !!document.querySelector('#conti [data-origdl="cut"]'); }), 'NovelAI 초안 원본 보관(긴 쪽 1408) → 컷 그림으로 써도 원본 유지 · 원본 받기');
+  // SD WebUI API: 연결 확인 → SD로 생성(txt2img 방식 A: 초벌 = ControlNet 이미지, Hires) → ③에 원본 PNG
+  const sdReq = [];
+  await p.route('http://sd.test:7860/**', route => { const r = route.request(), u = new URL(r.url()), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
+    const J = o => route.fulfill({ status: 200, headers: h, body: JSON.stringify(o) });
+    if (u.pathname === '/sdapi/v1/options') return J({ sd_model_checkpoint: 'cwd_v1.safetensors [abc]' });
+    if (u.pathname === '/controlnet/model_list') return J({ model_list: ['cwd_controllnet_v2 [1234]'] });
+    if (u.pathname === '/sdapi/v1/scripts') return J({ txt2img: ['adetailer', 'controlnet'], img2img: ['adetailer'] });
+    if (u.pathname === '/sdapi/v1/progress') return J({ progress: 0.5 });
+    sdReq.push([u.pathname, JSON.parse(r.postData())]); return J({ images: [png.toString('base64')] }); });
+  await ev(() => { SDCOM.api = 'http://sd.test:7860'; saveSdCom(); renderConti(); });
+  await ev(() => document.querySelector('#conti [data-sdcheck]').click()); await p.waitForFunction(() => SD_CONN.state === 'ok', null, { timeout: 5000 });
+  assert(await ev(() => /연결됨/.test(SD_CONN.msg) && sdCnModel() === 'cwd_controllnet_v2 [1234]' && !!document.querySelector('#conti [data-sdgen="0"]') && !!document.querySelector('#conti [data-sdgenall]')), 'SD WebUI 연결 확인 · ControlNet 모델 이름(해시 포함) 맞춤');
+  await ev(() => { setSdp(0, 'upper'); renderConti(); }); await ev(() => document.querySelector('#conti [data-sdgen="0"]').click());
+  for (let k = 0; k < 60 && !sdReq.length; k++) await p.waitForTimeout(100); await p.waitForTimeout(400);
+  const [sp, sb] = sdReq[0] || [];
+  assert(sp === '/sdapi/v1/txt2img' && sb.enable_hr === true && sb.hr_scale === 1.2 && sb.sampler_name === 'Euler a' && sb.scheduler === 'SGM Uniform' && sb.cfg_scale === 5.5 && sb.alwayson_scripts.controlnet.args[0].model === 'cwd_controllnet_v2 [1234]' && sb.alwayson_scripts.controlnet.args[0].weight === 0.55 && sb.alwayson_scripts.controlnet.args[0].guidance_end === 0.45 && sb.alwayson_scripts.controlnet.args[0].image.length > 50 && !sb.alwayson_scripts.ADetailer && !sb.init_images && /\nNegative|lowres|text/.test(sb.negative_prompt), 'SD로 생성: ② 단순 상반신 → txt2img · Hires · ControlNet 0.55/0~0.45(초벌 이미지) · ADetailer 끔');
+  assert(await ev(() => { const c = cutImg(SCUR, 0, state.panels[0]); return c && c.orig instanceof Blob && c.ow === 1 && c.oh === 1; }), 'SD 결과가 ③에 원본 PNG와 함께 들어감');
+  await ev(() => { setSdp(0, 'body'); }); sdReq.length = 0; await ev(() => sdGen(0)); 
+  assert(sdReq[0] && sdReq[0][0] === '/sdapi/v1/img2img' && sdReq[0][1].init_images.length === 1 && sdReq[0][1].denoising_strength === 0.6 && sdReq[0][1].alwayson_scripts.ADetailer.args[0] === true && sdReq[0][1].alwayson_scripts.ADetailer.args[2].ad_denoising_strength === 0.4 && sdReq[0][1].alwayson_scripts.controlnet.args[0].weight === 0.8, '③ 반신~전신 → img2img 0.6 · ControlNet 0.8 · ADetailer 켬');
+  await ev(() => { setSdp(0, ''); SDCOM.api = ''; saveSdCom(); SD_CONN.state = ''; SD_CONN.msg = ''; });
   // SD 작업 DB(sd-db.js): 은휘 블록 · 구도 블록 · 표정 블록 · 쓰지 말 태그 · 톤 · 정물 · 사전
   await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 턱을 괸다. {중경}', '@준 "들어와."\n@준이 웃는다. {클로즈업} {감정 기쁨}', '탁자 위의 찻잔. {디테일}'); compute(false); DW_OPEN.add('base'); renderConti(); });
   await p.waitForTimeout(200); await ev(() => { window._cf = window.confirm; window.confirm = () => true; }); await p.click('#conti [data-sdkit="준"]'); await ev(() => { window.confirm = window._cf; }); await p.waitForTimeout(300);
