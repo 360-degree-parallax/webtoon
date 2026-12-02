@@ -239,6 +239,24 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   await p.waitForTimeout(300); await p.click('#conti [data-dwdraft="0"]'); await p.waitForTimeout(600);
   assert(await ev(() => window._dcalls === 2), '다시 만들기는 추론 없이(스케치가 그대로면)');
   await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
+  // SD 작업 DB(sd-db.js): 은휘 블록 · 구도 블록 · 표정 블록 · 쓰지 말 태그 · 톤 · 정물 · 사전
+  await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 턱을 괸다. {중경}', '@준 "들어와."\n@준이 웃는다. {클로즈업} {감정 기쁨}', '탁자 위의 찻잔. {디테일}'); compute(false); DW_OPEN.add('base'); renderConti(); });
+  await p.waitForTimeout(200); await ev(() => { window._cf = window.confirm; window.confirm = () => true; }); await p.click('#conti [data-sdkit="준"]'); await ev(() => { window.confirm = window._cf; }); await p.waitForTimeout(300);
+  const kit = await ev(() => naiCuts().map(x => { const P = sdpOf(x), f = sdFin(x, P); return { P: P.id, C: f.C?.id, E: f.E?.id, ad: sdAd(x, P).on, pos: f.pos, neg: f.neg, adPos: f.adPos }; }));
+  assert(kit[0].C === 'chin' && kit[0].ad === false && /\(hand on own chin:1\.3\)/.test(kit[0].pos) && /white pants, BREAK mustard yellow cloth sash/.test(kit[0].pos) && /^<lora:checkpoint-e22_s286:0\.6> <lora:checkpoint-e32_s352:0\.2> 1boy, male focus/.test(kit[0].pos), '은휘 블록: 턱 괴기 구도 블록 · 허리까지 의상 · ADetailer 끔');
+  assert(kit[1].C === 'face' && kit[1].E === 'talk' && (kit[1].pos.match(/\(smile:1\.2\)/g) || []).length === 1 && /^\(closed mouth:1\.1\), \(wide open mouth:1\.2\)/.test(kit[1].neg) && !/lower teeth.*lower teeth/.test(kit[1].neg) && /\(open mouth:0\.8\)/.test(kit[1].adPos), '대사 컷 → 살짝 입 벌린 웃음 블록(네거티브 맨 앞) · 겹친 태그 하나만');
+  assert(kit[2].P === 'still' && /^<lora:checkpoint-e22_s286:0\.6>, no humans/.test(kit[2].pos) && !/e32_s352|soft lining|detailed hair depiction/.test(kit[2].pos) && /^\(1boy:1\.4\), \(1girl:1\.4\), person, human, hand/.test(kit[2].neg), '정물: no humans · 인물 LoRA·트리거 빼고 · 사람 막기');
+  const ban = await ev(() => { SDBASE['준'].pos = SDBASE['준'].pos.replace('{표정}', '{표정}, talking, peach'); const x = naiCuts()[0]; return sdFin(x, sdpOf(x)); });
+  assert(/open mouth, \(smile:1\.2\)/.test(ban.pos) && /pink blossoms/.test(ban.pos) && !/talking|\bpeach\b/.test(ban.pos) && ban.note.some(t => /쓰지 말 태그/.test(t)), '쓰지 말 태그 자동 교체(talking → open mouth, (smile:1.2) · peach → pink blossoms)');
+  await p.selectOption('#conti [data-sdopt="0"][data-f="sdtone"]', 'vivid'); await p.waitForTimeout(200);
+  const tone = await ev(() => { const x = naiCuts()[0]; return sdFin(x, sdpOf(x)); });
+  assert(!/defined shading|colored lineart/.test(tone.pos) && !/overexposed|washed out|cel shading/.test(tone.neg), '톤 보정 「색이 쨍함」');
+  await p.selectOption('#conti [data-sdopt="0"][data-f="sdcomp"]', 'front'); await p.waitForTimeout(200);
+  assert(await ev(() => { const x = naiCuts()[0]; return sdFin(x, sdpOf(x)).C?.id === 'front' && sdEdit(0, 'sdcomp') === 'front'; }), '구도 블록 직접 고르기');
+  await ev(() => { DW_OPEN.add('dict'); renderConti(); }); await p.click('#conti [data-sddt="ban"]'); await p.fill('#conti [data-sddq]', 'talking'); await p.waitForTimeout(600);
+  assert(await ev(() => { const r = document.querySelectorAll('#conti .dw-dtbl tbody tr'); return r.length === 1 && /말풍선/.test(r[0].textContent) && document.activeElement.matches('[data-sddq]'); }), 'SD 사전: 탭 · 검색(입력 중 포커스 유지)');
+  assert(await ev(() => SD_DB.dict.length > 150 && SD_DB.comp.length === 11 && Object.keys(SD_DB.kit.eunhwi.expr).length === 8 && !/yellow collar/.test(SDCOM.neg)), 'DB 내용 · 공통 네거티브에서 yellow collar 뺌');
+  await ev(() => { delete SDBASE['준']; saveSdBase(); DW_DQ = ''; });
   await p.click('#conti [data-cttab="prompt"]'); await p.waitForTimeout(300);
   assert(await ev(() => CT_TAB === 'prompt' && !!document.querySelector('#conti .ccard:not(.dcard)')), '프롬프트 탭으로 돌아옴');
   await ev(() => { localStorage.setItem('rough-ct-tab', 'prompt'); });

@@ -3306,21 +3306,7 @@ function ctTabs(){const cur=CT_TAB||'prompt';return `<div class="ct-tabs" role="
 // ---------- SD 공통 세팅(사내 공통값 · 은휘 가이드 기준, 작성자 기억 기준 — 팀 확인 후 확정 필요) ----------
 const SD_COM_DEF={ckpt:'cwd_v1.safetensors',vae:'cwd_vae_v1.safetensors',sampler:'Euler a',sched:'SGM Uniform',steps:28,cfg:5.5,hrUp:'R-ESRGAN 4x+ Anime6B',hrScale:1.2,hrDn:0.3,cnMod:'lineart_anime',cnModel:'cwd_controllnet_v2',adModel:'face_yolov8n.pt',adConf:0.6,
   loras:'<lora:checkpoint-e22_s286:0.6>, <lora:checkpoint-e32_s352:0.2>',
-  neg:`(text:1.4), (speech bubble:1.4), letters,
-(white eyelashes:1.3), colored eyelashes, pale eyelashes, (eyeliner:1.2), (smoky eyes:1.2), makeup, lipstick, (glossy lips:1.2),
-(fang:1.3), (evil smile:1.2), expressionless,
-(constricted pupils:1.2), green eyes, multicolored eyes, heterochromia,
-(shadow on face:1.1), (dramatic lighting:1.2), harsh shadows, chiaroscuro, rim light, backlighting,
-facial mark, mole, tears, blush,
-skinny, (long neck:1.1), gaunt, (large pectorals:1.2), bara, shiny skin, (sweat:1.2),
-painting, sketch, crayon, graphite, (realistic:1.2), photorealistic, photo, 3d,
-traditional media, watercolor (medium), brush strokes, rough lines, messy lines, canvas texture, impasto, oil painting (medium), acrylic paint (medium), rough,
-baby face, child, teenager, nsfw, deformed, mutated, ugly, disfigured, lowres, bad anatomy, (bad hands:1.3), extra digit, fewer digits, fused fingers, very displeasing, (worst quality, bad quality:1.2), jpeg artifacts, signature, watermark, username, bad ai-generated,
-pink hair, grey hair, brown hair, dark skin, tan,
-(earrings:1.3), jewelry, necklace, choker, bracelet, hair ornament, headwear,
-(kimono:1.3), japanese clothes, crossed collar, leather belt, corset, obi,
-(lavender (flower):1.4), flower, petals, (particles:1.3), sparkle,
-black background, dark background, gradient background, (circle:1.2), halo, scenery, (overexposed:1.3), (washed out:1.3), (low contrast:1.2), blown highlights, (thick outlines:1.3), (black outlines:1.3), (cel shading:1.2), (yellow collar:1.4), yellow trim`,
+  neg:(window.SD_DB&&SD_DB.kit&&SD_DB.kit.eunhwi&&SD_DB.kit.eunhwi.neg)||'(text:1.4), (speech bubble:1.4), letters, lowres, bad anatomy, (bad hands:1.3), (worst quality, bad quality:1.2), jpeg artifacts, signature, watermark',
   adNeg:'(eyeliner:1.2), (smoky eyes:1.2), makeup, (glossy lips:1.2), (white eyelashes:1.3), (fang:1.3), (evil smile:1.2), expressionless, (constricted pupils:1.2), green eyes, multicolored eyes, heterochromia, (shadow on face:1.1), (branch:1.4), (flower:1.4), facial mark, mole, realistic, lowres',
   adTail:'soft color, soft lining, (thin lineart:1.1), masterpiece, best quality'};
 var SDCOM={...SD_COM_DEF};try{Object.assign(SDCOM,JSON.parse(localStorage.getItem('rough-sd-com')||'{}'))}catch(_){}
@@ -3369,6 +3355,32 @@ const SD_BG_OFF=['scenery','gradient background','black background','dark backgr
 function sdSplit(t){return String(t||'').split(/\bBREAK\b/)}
 function sdTags(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean)}
 const uniqTags=a=>{const s=new Set();return a.filter(t=>{const k=sdName(t);if(!k||s.has(k))return false;s.add(k);return true})};
+// ---------- SD 작업 DB(rough/sd-db.js) — 블록·구도·표정·상황별 네거티브·정물·쓰지 말 태그·톤 ----------
+const SDK=()=>window.SD_DB||{};
+const kitOf=name=>{const k=SDBASE[name]?.kit;return k&&SDK().kit?.[k]||null};
+const anyKit=()=>Object.values(SDBASE).map(b=>b&&b.kit&&SDK().kit?.[b.kit]).find(Boolean)||null;
+const sdEdit=(i,f)=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.[f]??null};
+function setSdEdit(i,f,v){const k=cutIdxOf(state.panels[i]);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(v==null)delete ed[f];else ed[f]=v;saveScenes()}
+// 태그 하나씩 바꾸기(쉼표·줄바꿈·BREAK 모양은 그대로) — fn(태그) → 글 / null(빼기)
+function sdMapTags(str,fn){return String(str||'').replace(/[^,\n]+/g,tok=>{const t=tok.trim();if(!t||t==='BREAK'||/^<lora:/.test(t))return tok;const r=fn(t);return r==null?'':(tok.match(/^\s*/)[0]+r)}).replace(/(,\s*){2,}/g,', ').replace(/^\s*,\s*|,\s*$/g,'').replace(/,\s*\n/g,',\n').replace(/\n\s*,/g,'\n')}
+// 구도 블록: 컷 동작·샷·앵글로 고름(컷마다 바꿀 수 있음 pageEdits[컷].sdcomp)
+function sdCompAuto(x,T){const a=T.act.join(', '),p=x.p;if(!(x.o.layerCast||[]).length)return'';
+  if(p.shot==='디테일'&&SD_HAND.test(a))return'hand';
+  if(/hand on (own )?(chin|cheek)|chin rest|head rest|chin on hand/.test(a))return'chin';
+  if(/crossed arms/.test(a))return'arms';
+  if(/reaching|outstretched|offering/.test(a))return'reach';
+  if(/leaning on (a )?table|arms on table/.test(a))return'table';
+  if(/sitting on (a )?(ledge|railing)/.test(a))return'ledge';
+  if(/profile|from side/.test(a))return'profile';
+  if(T.ang.includes('from below'))return'below';
+  if(/looking up/.test(a))return'lookup';
+  if(p.shot==='클로즈업')return'face';
+  return''}
+const sdCompOf=(x,T)=>{const v=sdEdit(x.i,'sdcomp'),id=v==null?sdCompAuto(x,T||sdCutTags(x)):v;return(SDK().comp||[]).find(c=>c.id===id)||null};
+// 표정 블록(블록을 쓰는 인물만): 컷 감정 → 블록, 그 인물 대사가 있으면 입 벌린 웃음(pageEdits[컷].sdexpr로 바꿈)
+function sdExprOf(x,main){const K=kitOf(main);if(!K)return null;const v=sdEdit(x.i,'sdexpr');let id=v!=null?v:(K.exprByEmo?.[x.p.emo]||'');
+  if(v==null&&id&&(x.p.dialogs||[]).some(d=>d.who===main)&&(id==='playful'||id==='closed'))id='talk';return id&&K.expr[id]?{id,...K.expr[id]}:null}
+const SD_FRAMETAG=/^(upper body|portrait|close-up|cowboy shot|full body|wide shot|very wide shot)$/;
 // 컷의 자세·표정·구도·바탕 태그(글콘티 해석 + 샷·앵글 + 감정 + 장소 + 보이는 소품)
 function sdCutTags(x){const o=x.o,p=x.p,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'';
   const act=uniqTags([...((o.read?.per||{})[main]||[]),...((o.read?.spatial)||[])]).filter(t=>!/^(motion blur)$/.test(t));
@@ -3377,51 +3389,75 @@ function sdCutTags(x){const o=x.o,p=x.p,who=(o.layerCast||[]).map(c=>c.name),mai
   if(!who.length)return{act:[],expr:[],frame:sdTags(frame).filter(t=>!/^(full body|cowboy shot|upper body|portrait)$/.test(t)),ang:sdTags(ang),bg:place.length?place:['white background','simple background'],place,props,looking:[]};
   return{act,expr,frame:sdTags(frame),ang:sdTags(ang),bg:place.length?place:['white background','simple background'],place,props,looking:act.some(t=>/^looking/.test(t))?[]:['looking at viewer']}}
 // base: {pos, neg} 작가가 쓰던 WebUI 프롬프트 → 자리 바꿔 끼운 {pos, neg, note}. 캐릭터 네거티브가 비면 공통 네거티브
-function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',B=SDBASE[main]||{},T=sdCutTags(x);
-  const sitting=T.act.some(t=>/sitting|kneeling|squatting|seiza|indian style|lying/.test(t)),cropped=!T.frame.includes('full body');
-  const cut=uniqTags([...T.act.map((t,k)=>k<2?`(${t}:1.2)`:t),...T.looking,...T.expr,...T.frame,...T.ang,...T.props,...T.bg]);
+// 자리표: {자세}(컷 태그 전부) · {구도}(구도 블록 + 동작·화면·앵글·소품) · {표정}(표정 블록 또는 감정 태그) · {의상}(블록 인물: 화면 범위별 의상)
+function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',B=SDBASE[main]||{},T=sdCutTags(x),K=kitOf(main),C=sdCompOf(x,T),E=sdExprOf(x,main);
+  const sitting=T.act.some(t=>/sitting|kneeling|squatting|seiza|indian style|lying/.test(t))||/sitting/.test(C?.pos||''),cropped=!T.frame.includes('full body');
+  const compTags=C?sdTags(C.pos):[],exprTags=E?sdTags(E.pos):T.expr,frame=compTags.some(t=>SD_FRAMETAG.test(sdName(t)))?[]:T.frame;
+  const actW=T.act.map((t,k)=>k<2?`(${t}:1.2)`:t),looking=compTags.some(t=>/^looking|^facing/.test(sdName(t)))?[]:T.looking;
+  const cut=uniqTags([...compTags,...actW,...looking,...exprTags,...frame,...T.ang,...T.props,...T.bg]);
   const many=who.length>1,note=[];
   let pos;
   if(B.pos&&B.pos.trim()){
     const parts=sdSplit(B.pos).map(s=>s.trim());
     const clean=s=>sdTags(s).filter(t=>!SD_SLOT.test(sdName(t))&&!(cropped&&SD_FEET.test(sdName(t)))&&!(sitting&&/^(tall|long legs)$/.test(sdName(t)))&&!(many&&/^solo$/.test(sdName(t))));
-    if(/\{자세\}/.test(B.pos))pos=B.pos.replace(/\{자세\}/g,cut.join(', '));
+    if(/\{(구도|표정|의상)\}/.test(B.pos)){
+      const comp=uniqTags([...compTags,...actW,...looking,...frame,...T.ang,...T.props]).join(', ');
+      const full=T.frame.includes('full body')||/full body/.test(C?.pos||''),cow=T.frame.includes('cowboy shot')||/cowboy shot/.test(C?.pos||'');
+      const wear=K?.costume?(full?K.costume.full:cow?`${K.costume.upper}, ${K.costume.waist}`:K.costume.upper):'';
+      pos=B.pos.replace(/\{자세\}|\{구도\}/g,comp).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')).replace(/\{의상\}/g,wear);
+      const seen=new Set();pos=sdMapTags(pos,t=>{const n=sdName(t);if((many&&n==='solo')||(sitting&&/^(tall|long legs)$/.test(n))||seen.has(n))return null;seen.add(n);return t});  // 블록끼리 겹친 태그는 앞의 것만
+      if(C)note.push(`구도 블록 「${C.label}」${C.note?` — ${C.note}`:''}`);if(E)note.push(`표정 블록 「${E.label}」${E.note?` — ${E.note}`:''}`);
+    }else if(/\{자세\}/.test(B.pos))pos=B.pos.replace(/\{자세\}/g,cut.join(', '));
     else{const first=clean(parts[0]);pos=[[...first,...cut].join(', '),...parts.slice(1).map(s=>clean(s).join(', '))].filter(Boolean).join('\nBREAK\n')}
     if(many){const others=who.filter(n=>n!==main).map(n=>String(NAITAGS[n]||'').trim()).filter(Boolean);if(others.length)pos+=`\nBREAK\n${others.join(', ')}`;note.push(`인물 ${who.length}명 — ${main} 기본 프롬프트에 다른 인물 외형을 BREAK 뒤로 붙였어요. 인물이 섞이면 Regional Prompter로 칸을 나누세요`)}
   }else{
     const chars=(o.chars||[]).map(c=>c.prompt).filter(Boolean);
     pos=uniqTags([...sdTags(o.base).filter(t=>!/^(negative space|no text)$/.test(sdName(t))),...chars.flatMap(sdTags),...cut,'masterpiece','best quality']).join(', ');
     if(main)note.push(`${main}의 SD 기본 프롬프트가 없어서 NovelAI 태그로 만들었어요. 위 「캐릭터 SD 기본 프롬프트」에 쓰던 프롬프트를 붙이면 자세만 바꿔 끼워요`);
+    if(C)note.push(`구도 블록 「${C.label}」을 넣었어요${C.note?` — ${C.note}`:''}`);
   }
-  const posList=sdTags(pos.replace(/\n?BREAK\n?/g,',')).map(sdName);
-  if(posList.some(t=>/^looking (away|back|up|down|to the side|at another)/.test(t)))pos=pos.split(/,\s*/).filter(t=>sdName(t)!=='looking at viewer').join(', ');
-  const posNames=new Set(posList);
+  let posList=sdTags(pos.replace(/\n?BREAK\n?/g,',')).map(sdName);
+  if(posList.some(t=>/^looking (away|back|up|down|to the side|at another)/.test(t))&&!/looking at viewer/.test(C?.pos||'')){pos=sdMapTags(pos,t=>sdName(t)==='looking at viewer'?null:t);posList=posList.filter(t=>t!=='looking at viewer')}
+  const posNames=new Set(posList),flower=posList.some(t=>/blossom|flower|branch|petal/.test(t));
   const baseNeg=B.neg&&B.neg.trim()?B.neg:SDCOM.neg;
-  let neg=uniqTags([...sdTags(baseNeg.replace(/\n/g,',')).filter(t=>!(cropped&&/^cropped$/.test(sdName(t)))&&!posNames.has(sdName(t))&&!sdClash(sdName(t),posList)),...(sitting?['standing']:[]),...sdTags(SD_NEG_TEXT)]).join(', ');
+  // 상황별 줄은 맨 앞에(표정 블록 · 구도 블록 · 꽃이 나오는 컷)
+  const front=[...sdTags(E?.neg),...sdTags(C?.neg),...(flower?sdTags('(peach:1.3), fruit, (falling petals:1.3), floating petals'):[])];
+  let neg=uniqTags([...front,...sdTags(baseNeg.replace(/\n/g,',')).filter(t=>!(cropped&&/^cropped$/.test(sdName(t)))&&!(flower&&/^(flower|petals)$/.test(sdName(t)))),...(sitting?['standing']:[]),...sdTags(SD_NEG_TEXT)]).filter(t=>!posNames.has(sdName(t))&&!sdClash(sdName(t),posList)).join(', ');
   const e=promptEditOf(x.i);if(e?.sdpos!=null)pos=e.sdpos;if(e?.sdneg!=null)neg=e.sdneg;
-  return{pos,neg,note}}
+  return{pos,neg,note,C,E,K,edited:e?.sdpos!=null||e?.sdneg!=null}}
 // 네거티브 태그가 포지티브의 다른 이름 태그와 부딪히면 뺌(예: headwear ↔ maid headdress)
 const SD_CLASH={headwear:/(headdress|headwear|\bhat\b|\bcap\b|bonnet|hood|crown|tiara|veil|hairband)/,'hair ornament':/(hair (ornament|ribbon|flower|clip|bow)|hairpin|scrunchie)/,jewelry:/(earring|necklace|\bring\b|bracelet|jewel|pendant|brooch)/,
   flower:/(flower|rose|petal|bouquet)/,petals:/(petal|rose|flower)/,blush:/(blush|embarrass)/,tears:/(tear|crying)/,sweat:/sweat/};
 const sdClash=(n,pos)=>{const r=SD_CLASH[n];return !!r&&pos.some(t=>t!==n&&r.test(t))};
-const sdLoras=()=>String(SDCOM.loras||'').match(/<lora:[^>]+>/g)||[];
-const withLoras=pos=>{const add=sdLoras().filter(l=>!pos.includes(l.replace(/:[\d.]+>$/,':')));return add.length?`${pos}, ${add.join(', ')}`:pos};
+const sdLoras=person=>{const off=new Set(Object.values(SDK().kit||{}).flatMap(k=>(k.loras||[]).filter(l=>l.person).map(l=>l.file)));return(String(SDCOM.loras||'').match(/<lora:[^>]+>/g)||[]).filter(l=>person!==false||!off.has(l.slice(6).replace(/:[\d.]+>$/,'')))};
+const withLoras=(pos,person)=>{const add=sdLoras(person).filter(l=>!pos.includes(l.replace(/:[\d.]+>$/,':')));return add.length?`${pos}, ${add.join(', ')}`:pos};
+// 쓰지 말 태그 → 대신 쓸 태그(DB banned) · 블록 인물 전용 줄은 블록 인물에만
+function sdBan(str,scope,kitOn,hits){const L=(SDK().banned||[]).filter(b=>b[4]&&(b[3]===scope||b[3]==='all')&&(!b[5]||kitOn)).map(b=>({re:new RegExp(b[4],'i'),to:b[2],tag:b[0]}));if(!L.length)return str;
+  return sdMapTags(str,t=>{const n=sdName(t),b=L.find(b=>b.re.test(n));if(!b)return t;hits.push(`${n} → ${b.to&&!/^(빼기|쓰지)/.test(b.to)?b.to:'뺌'}`);return !b.to||/^(빼기|쓰지)/.test(b.to)?null:b.to})}
+// 톤 보정(하얗게 뜸 · 색이 쨍함) — pageEdits[컷].sdtone
+function sdToneApply(pos,neg,id){const T=SDK().tone?.[id];if(!T)return{pos,neg};const rw=t=>{const n=sdName(t);return T.reweight&&T.reweight[n]!=null?`(${n}:${T.reweight[n]})`:t};
+  const rmP=new Set(T.posRemove||[]),rmN=new Set(T.negRemove||[]);
+  pos=sdMapTags(pos,t=>rmP.has(sdName(t))?null:rw(t));neg=sdMapTags(neg,t=>rmN.has(sdName(t))?null:rw(t));
+  const pn=new Set(sdTags(pos.replace(/\n/g,',')).map(sdName)),nn=new Set(sdTags(neg.replace(/\n/g,',')).map(sdName));
+  const ap=(T.posAdd||[]).filter(t=>!pn.has(sdName(t))),an=(T.negAdd||[]).filter(t=>!nn.has(sdName(t)));
+  return{pos:ap.length?`${pos}, ${ap.join(', ')}`:pos,neg:an.length?`${neg}, ${an.join(', ')}`:neg}}
 // 인물 얼굴 태그(머리·눈·피부·성별) — ADetailer·눈·목 프롬프트에
-function sdFace(name){const src=String(SDBASE[name]?.pos||NAITAGS[name]||'').replace(/<[^>]+>/g,',').replace(/\bBREAK\b/g,',');
+function sdFace(name){const src=String(SDBASE[name]?.pos||NAITAGS[name]||'').replace(/<[^>]+>/g,',').replace(/\bBREAK\b|\{[^}]*\}/g,',');
   const tags=sdTags(src).filter(t=>!/^</.test(t)&&/(hair|eyes|pupils|eyelashes|bangs|ahoge|skin|^mature|handsome|beautiful)/.test(sdName(t))&&!/(ornament|ribbon|clip|band|accessory|headdress|hat)/.test(sdName(t)));
   const g=sdTags(src).map(sdName).find(t=>/^(1boy|1girl|boy|girl)$/.test(t))||'';
   return{tags,gender:g?(/boy/.test(g)?'1boy':'1girl'):'',male:/boy/.test(g)||/\b(male|man)\b/.test(src)}}
 // ADetailer 켜기·끄기 판단 → {on, dn, why}
-function sdAd(x,P){const T=sdCutTags(x),s=[...T.act,...T.ang].join(', '),many=(x.o.layerCast||[]).length>1;
+function sdAd(x,P){const T=sdCutTags(x),s=[...T.act,...T.ang].join(', '),many=(x.o.layerCast||[]).length>1,who=(x.o.layerCast||[]).map(c=>c.name),C=sdCompOf(x,T),E=sdExprOf(x,x.o.who||who[0]||'');
+  if(P.ad&&(C?.adOff||E?.adOff))return{on:false,why:`「${(C?.adOff?C:E).label}」이라 끔`};
   if(P.ad&&SD_TOUCHFACE.test(s))return{on:false,why:'손이 얼굴에 닿는 컷이라 끔(손가락이 뭉개짐)'};
   if(P.ad&&SD_BACK.test(s))return{on:false,why:'뒷모습·옆모습이라 끔(엉뚱한 곳을 얼굴로 잡음)'};
   if(P.ad)return{on:true,dn:P.adDn||0.4,why:many?'인물 여러 명 · 얼굴이 작은 컷이라 켬':'얼굴이 작은 컷이라 켬'};
   if(many&&(P.id==='face'||P.id==='upper'))return{on:false,why:'인물이 여럿이라 얼굴이 작으면 켜기(0.35)'};
   return{on:false,why:''}}
 // 프리셋에 맞춘 최종 프롬프트 → {pos, neg, adPos, adNeg, note}
-function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',T=sdCutTags(x),F=sdFace(main);
-  const propNames=uniqTags(T.props.map(t=>sdName(t).split(/\s+/).slice(-1)[0]).filter(Boolean));let pos=withLoras(b.pos),neg=b.neg;const note=[...b.note];
-  const tail=sdTags(SDCOM.adTail);
+function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',T=sdCutTags(x),F=sdFace(main),K=b.K,E=b.E,S=SDK().still;
+  const propNames=uniqTags(T.props.map(t=>sdName(t).split(/\s+/).slice(-1)[0]).filter(Boolean));let pos=withLoras(b.pos,who.length?undefined:false),neg=b.neg;const note=[...b.note],hits=[];
+  const tail=sdTags(SDCOM.adTail),exprTags=E?sdTags(E.pos):T.expr;
   if(P.id==='faceinp'){
     if(T.place.length)pos=uniqTags([...pos.split(/,\s*/).filter(t=>!/^(white background|simple background)$/.test(sdName(t))),...T.place]).join(', ');
     else note.push('뒤 블록의 white background, simple background를 실제 배경 태그(예: blue sky, outdoors)로 바꾸세요');
@@ -3429,17 +3465,26 @@ function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name
     neg=[...(F.male?['(beard:1.4)','(facial hair:1.4)','stubble']:[]),...keep,...propNames.map(t=>`(${t}:1.3)`)].join(', ');
   }else if(P.id==='eye'||P.id==='mouth'||P.id==='neck'){
     const eye=F.tags.filter(t=>/(eyes|pupils|eyelashes)/.test(sdName(t))),skin=F.tags.filter(t=>/skin/.test(sdName(t)));
-    const mouth=T.expr.filter(t=>/(mouth|smile|lips|teeth|grin|frown|pout)/.test(sdName(t)));
-    const core=P.id==='eye'?['face',...eye,'thin eyelashes','natural eyes']:P.id==='mouth'?['face',...(mouth.length?mouth:['closed mouth'])]:['neck','collarbone',...skin,'smooth skin'];
-    pos=[...sdLoras(),...uniqTags([...core,...tail])].join(', ');neg=SDCOM.adNeg;
-    if(P.id==='mouth')note.push('close-up, mouth 태그는 쓰지 않아요(얼굴이 통째로 바뀜)');
+    const mouth=exprTags.filter(t=>/(mouth|smile|lips|teeth|grin|frown|pout)/.test(sdName(t)));
+    const core=K?.inpaint&&P.id!=='mouth'?sdTags(K.inpaint[P.id]):P.id==='eye'?['face',...eye,'thin eyelashes','natural eyes']:P.id==='mouth'?['face',...(mouth.length?mouth:K?.inpaint?sdTags(K.inpaint.mouth).slice(1):['closed mouth'])]:['neck','collarbone',...skin,'smooth skin'];
+    pos=[...sdLoras(),...uniqTags([...core,...tail])].join(', ');neg=K?.adNeg||SDCOM.adNeg;
+    if(P.id==='mouth')note.push('close-up, mouth 태그는 쓰지 않아요(입술이 두 겹으로 겹침)');
+  }else if(!who.length&&S&&(anyKit()||P.id==='still')&&!b.edited){
+    // 정물·배경: no humans로 시작, 그림체 고정 태그(인물용 soft lining·detailed hair depiction 빼고), 네거티브 앞에 사람 막기
+    const KK=anyKit(),style=KK?sdTags(KK.back).filter(t=>!S.styleOmit.includes(sdName(t))&&!(T.place.length&&/^(white background|simple background)$/.test(sdName(t)))):['masterpiece','best quality'];
+    pos=uniqTags([...sdTags(S.front.replace(/^(<lora:[^>]+>)\s*/,'$1, ')),...T.frame,...T.ang,...T.props,...T.place,...style]).join(', ');
+    neg=uniqTags([...sdTags(S.negFront),...sdTags(neg)]).filter(t=>!/^(scenery)$/.test(sdName(t))||!/scenery/.test(pos)).join(', ');
+    note.push('정물·배경: no humans로 시작, 인물용 LoRA(e32)와 soft lining·detailed hair depiction은 빼고, 네거티브 앞에 사람 막기');
   }
+  if(P.id==='hand'||b.C?.id==='hand'||b.C?.id==='reach'){const hn=sdTags('(extra fingers:1.3), (fused fingers:1.3), extra hands, long nails'),have=new Set(sdTags(neg).map(sdName));neg=[...hn.filter(t=>!have.has(sdName(t))),neg].join(', ')}
+  if(!b.edited){pos=sdBan(pos,'pos',!!K,hits);neg=sdBan(neg,'neg',!!K,hits);const tn=sdEdit(x.i,'sdtone');if(tn){const r=sdToneApply(pos,neg,tn);pos=r.pos;neg=r.neg;note.push(`톤 보정 「${SDK().tone[tn].label}」 — ${SDK().tone[tn].note}`)}}
+  if(hits.length)note.push(`쓰지 말 태그를 바꿨어요: ${uniqTags(hits).join(' · ')}`);
   const comp=T.act.filter(t=>/(head tilt|from side|profile|looking (up|down|away|back))/.test(t)),angAd=T.ang.some(t=>/from below/.test(t))?['looking up']:[];
-  let adPos=uniqTags([F.gender,'face',...comp,...angAd,...F.tags,...T.expr,...tail].filter(Boolean)).join(', ');
+  let adPos=K?.adPos?sdMapTags(K.adPos.replace(/\{구도\}/g,uniqTags([...comp,...angAd]).join(', ')).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')),t=>t):uniqTags([F.gender,'face',...comp,...angAd,...F.tags,...exprTags,...tail].filter(Boolean)).join(', ');
   const adNames=new Set(sdTags(adPos).map(sdName));
-  const adNeg=uniqTags([...sdTags(SDCOM.adNeg),...propNames.map(t=>`(${t}:1.4)`)]).filter(t=>!adNames.has(sdName(t))).join(', ');
+  const adNeg=uniqTags([...sdTags(K?.adNeg||SDCOM.adNeg),...propNames.map(t=>`(${t}:1.4)`)]).filter(t=>!adNames.has(sdName(t))).join(', ');
   const e=promptEditOf(x.i);if(e?.sdad!=null)adPos=e.sdad;
-  return{pos,neg,adPos,adNeg,note}}
+  return{pos,neg,adPos,adNeg,note,C:b.C,E,K}}
 const sdSize=(x,P)=>P.inp?[P.inp.size,P.inp.size]:[x.o.size.w,x.o.size.h];
 const sdQ=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\s*\n\s*/g,' ')+'"';
 // WebUI 생성 정보(PNG Info와 같은 꼴) — 프롬프트 칸에 붙여 넣고 ↙(Read generation parameters) 누르면 값이 칸에 들어감
@@ -3519,9 +3564,32 @@ function sdGuide(){const row=p=>`<tr><td><b>${p.no} ${p.name}</b></td><td>${SD_T
     <h5>경우의 수</h5><div class="dw-tblw"><table class="dw-tbl"><thead><tr><th>프리셋</th><th>탭</th><th>ControlNet (Weight / 구간)</th><th>디노이즈</th><th>ADetailer</th></tr></thead><tbody>${SDP.map(row).join('')}</tbody></table></div>
     <h5>ADetailer</h5><ul><li>켜기: 얼굴이 작은 컷, 인물 여러 명, 방식 B 뒤 얼굴 한 번 더</li><li>끄기: 이미 잘 나온 클로즈업, 뒷모습·옆모습, 손이 얼굴에 닿는 컷(턱 괴기·쉿)</li><li>얼굴이 너무 바뀜 → 디노이즈 내리기 · 엉뚱한 곳을 잡음 → confidence 올리기 · 못 찾음 → 내리기</li></ul>
     <h5>Detail Daemon</h5><ul><li>밋밋할 때·화려한 의상·배경 컷은 켬, 깔끔한 웹툰풍·피부가 지글거릴 때는 Detail Amount를 0 가까이</li><li>Active를 체크해야 작동 · 낮은 디노이즈 img2img에서는 효과가 거의 없음</li></ul>
+    <h5>Hires. fix</h5><ul><li>R-ESRGAN 4x+ Anime6B · 1.2배 · 디노이즈 0.3 — 외곽선이 진하고 애니메이션 느낌이 강하면 Lanczos · 디노이즈 0.35</li></ul>
     <h5>비교표 뽑기</h5><ul><li>Script → X/Y/Z plot · Seed 고정(♻️) · X type을 Denoising, 값 0.3, 0.35, 0.4, 0.5 · 끝나면 Script를 None으로</li></ul>
     <h5>자주 하는 실수</h5><ul><li>ControlNet Enable 체크 안 함</li><li>체크포인트와 ControlNet 모델 계열이 다름(SDXL엔 SDXL용)</li><li>참고 그림과 생성 크기 비율이 달라 잘리거나 찌그러짐</li><li>Figma·편집 툴에서 내보낸 PNG는 생성 정보가 지워짐 — SD 원본은 따로 보관</li><li>lineart_anime 선이 너무 진하면 lineart_realistic이나 lineart_anime_denoise</li><li>LoRA 이름이 틀리면 적용이 안 돼 그림체가 달라짐</li></ul>
     <p class="dw-note">값은 은휘 작업 가이드 기준이에요. 사내 공통값은 「작성자 기억 기준 · 팀 확인 후 확정 필요」 상태예요.</p></div>`}
+// SD 사전(rough/sd-db.js) 찾아보기 — 탭 · 검색 · 태그 누르면 복사
+var DW_DT='tag',DW_DQ='';
+const SD_DTABS=[['tag','태그 사전'],['block','블록'],['ban','쓰지 말 태그'],['neg','상황별 네거티브'],['cn','ControlNet'],['sd','SD 항목'],['syn','문법']];
+function sdDictRows(){const D=SDK(),K=Object.values(D.kit||{})[0]||{},cp=t=>t?`<code class="dw-cp" data-sdcp="${esc(t)}" title="눌러서 복사">${esc(t)}</code>`:'';
+  switch(DW_DT){
+    case'tag':return{h:['분류','태그','효과','쓰는 이유','주의'],r:(D.dict||[]).map(d=>[d[0],cp(d[1]),d[2],d[3],d[4]])};
+    case'block':return{h:['블록','포지티브','네거티브에 추가','메모'],r:[['공통 앞',cp(K.front),'',''],['공통 뒤',cp(K.back),'',''],['얼굴',cp(K.face),'',K.faceNote||''],...(K.faceParts||[]).map(f=>['얼굴 · '+f[0],cp(f[1]),'',f[2]]),
+      ...Object.values(K.expr||{}).map(e=>['표정 · '+e.label,cp(e.pos),cp(e.neg),e.note||'']),['의상 · 상반신',cp(K.costume?.upper),'',''],['의상 · 허리까지(뒤에 추가)',cp(K.costume?.waist),'',''],['의상 · 전신 상세',cp(K.costume?.full),'',''],
+      ...(K.costumeParts||[]).map(c=>['의상 · '+c[0],cp(c[1]),'',c[2]]),...(K.costumeFix||[]).map(c=>['의상 · '+c[0],cp(c[1]),cp(c[2]),c[3]]),
+      ...(D.comp||[]).map(c=>['구도 · '+c.label,cp(c.pos),cp(c.neg),c.note]),...(D.props||[]).map(p=>['소품 · '+p[0],cp(p[1]),cp(p[2]),p[3]]),
+      ['정물·배경 시작',cp(D.still?.front),cp(D.still?.negFront),'그림체 고정 태그는 공통 뒤에서 soft lining, detailed hair depiction 빼고'],...(D.still?.targets||[]).map(t=>['정물·배경 · '+t[0],cp(t[1]),cp(t[2]),'']),
+      ['ADetailer',cp(K.adPos),cp(K.adNeg),'{구도}·{표정}은 컷마다'],['인페인트 · 눈',cp(K.inpaint?.eye),'','한 눈씩 / padding 48 / blur 4 / 0.3 / 768'],['인페인트 · 입',cp(K.inpaint?.mouth),'','Inpaint sketch / padding 96 / 0.35~0.4 / 512'],['인페인트 · 목',cp(K.inpaint?.neck),'','padding 96 / blur 8 / 0.3']]};
+    case'ban':return{h:['쓰지 말 태그','생기는 문제','대신 쓸 것','자동 교체'],r:(D.banned||[]).map(b=>[esc(b[0]),b[1],b[2]?cp(b[2]):'빼기',b[4]?(b[5]?'블록 인물만':'예'):'—'])};
+    case'neg':return{h:['상황','맨 앞에 추가','빼기'],r:(D.situNeg||[]).map(n=>[n[0],cp(n[1]),n[2]])};
+    case'cn':return{h:['항목','의미'],r:[...(D.controlnet?.items||[]).map(c=>[c[0],c[1]]),...(D.controlnet?.types||[]).map(c=>['Control Type · '+c[0],c[1]])]};
+    case'sd':return{h:['단계','항목','한 줄 설명','쓰는 법 · 팁'],r:(D.sdItems||[]).map(x=>x)};
+    case'syn':return{h:['문법','뜻','메모'],r:[...(D.syntax||[]).map(x=>[cp(x[0]),x[1],x[2]]),['원칙','',D.principle||''],...(K.rules||[]).map(r=>['원칙','',r]),['Hires 다른 값','',K.hires?.alt||''],['눈 밑 점','',K.mole||''],['색만 아쉬울 때','',K.colorTip||''],...(K.exprTips||[]).map(t=>['표정 조절','',t]),...(D.still?.notes||[]).map(t=>['정물·배경','',t])]};
+  }return{h:[],r:[]}}
+function sdDictView(){const {h,r}=sdDictRows(),q=DW_DQ.trim().toLowerCase(),plain=s=>String(s).replace(/<[^>]+>/g,''),rows=q?r.filter(x=>x.some(c=>plain(c).toLowerCase().includes(q))):r;
+  return `<div class="dw-dict"><div class="dw-dtabs" role="tablist">${SD_DTABS.map(([k,t])=>`<button type="button" class="dw-chip" data-sddt="${k}" aria-pressed="${DW_DT===k}">${t}</button>`).join('')}</div>
+    <input class="dw-dq" type="search" data-sddq value="${esc(DW_DQ)}" placeholder="찾기 (예: smirk, 손, ADetailer)" aria-label="SD 사전 찾기"><p class="dw-note">${rows.length}줄 · 태그를 누르면 복사돼요 · ${esc(SDK().src||'')}</p>
+    <div class="dw-tblw"><table class="dw-tbl dw-dtbl"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr>${x.map(c=>`<td>${/^<code/.test(String(c))?c:esc(String(c||''))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}">찾는 줄이 없어요</td></tr>`}</tbody></table></div></div>`}
 function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.layerCast||[]).map(c=>c.name)))],n=L.length;
   const nS=L.filter(x=>dImg(x.i,'sketch')).length,nD=L.filter(x=>dImg(x.i,'draft')).length,nF=L.filter(x=>dImg(x.i,'final')).length,pct=Math.round(nF/n*100);
   const C=SDCOM,comSum=`<b>SD 공통 세팅</b><span>${esc(C.sampler)} · ${esc(C.sched)} · ${C.steps} steps · CFG ${C.cfg} · ${esc(C.cnMod)}</span>`;
@@ -3531,8 +3599,8 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     <label class="dw-comt"><span>ADetailer 네거티브 <small>컷 소품은 (소품:1.4)로 자동 추가</small></span><textarea rows="3" data-sdcom="adNeg" spellcheck="false">${esc(C.adNeg)}</textarea></label>
     <label class="dw-comt"><span>ADetailer · 인페인트 그림체 꼬리</span><textarea rows="2" data-sdcom="adTail" spellcheck="false">${esc(C.adTail)}</textarea></label>
     <p class="dw-note">체크포인트·VAE는 붙여 넣기로 바꾸지 않아요(모델을 다시 불러와서) — WebUI에서 맞는지 눈으로 확인하세요. <button type="button" class="link" data-sdcomreset>기본값으로</button></p>`;
-  const base=`<p class="dw-note">쓰던 WebUI 프롬프트(로라 · 외형 · BREAK 옷 묶음)와 네거티브를 그대로 붙여 넣으세요. 컷마다 자세·표정·시선·화면 범위·바탕만 바꿔 끼워요. 끼울 자리를 정하려면 포지티브에 <code>{자세}</code>를 적어 두세요.</p>
-    ${names.map(nm=>`<div class="dw-base"><b>${esc(nm)}</b><textarea rows="4" data-sdbase="${esc(nm)}" data-f="pos" spellcheck="false" placeholder="포지티브 (로라·외형·옷·화질)">${esc(SDBASE[nm]?.pos||'')}</textarea><textarea rows="2" data-sdbase="${esc(nm)}" data-f="neg" spellcheck="false" placeholder="네거티브 (비우면 공통 네거티브)">${esc(SDBASE[nm]?.neg||'')}</textarea></div>`).join('')||'<p class="empty">이 씬에 나오는 인물이 없어요</p>'}`;
+  const base=`<p class="dw-note">쓰던 WebUI 프롬프트(로라 · 외형 · BREAK 옷 묶음)와 네거티브를 그대로 붙여 넣으세요. 컷마다 자세·표정·시선·화면 범위·바탕만 바꿔 끼워요. 끼울 자리는 <code>{자세}</code>(컷 태그 전부) 또는 <code>{구도}</code> · <code>{표정}</code> · <code>{의상}</code>으로 나눠 적어도 돼요.</p>
+    ${names.map(nm=>`<div class="dw-base"><b>${esc(nm)}${Object.entries(SDK().kit||{}).map(([k,K])=>SDBASE[nm]?.kit===k?`<small class="dw-kiton">${esc(K.name)} 블록</small>`:`<button type="button" class="link dw-kitbtn" data-sdkit="${esc(nm)}" data-kit="${k}" title="공통 앞 + {구도} + {표정} + 얼굴 + {의상} + 공통 뒤 블록으로 채워요 · 컷마다 구도·표정·의상만 바뀌어요">${esc(K.name)} 블록으로 채우기</button>`).join('')}</b><textarea rows="4" data-sdbase="${esc(nm)}" data-f="pos" spellcheck="false" placeholder="포지티브 (로라·외형·옷·화질)">${esc(SDBASE[nm]?.pos||'')}</textarea><textarea rows="2" data-sdbase="${esc(nm)}" data-f="neg" spellcheck="false" placeholder="네거티브 (비우면 공통 네거티브)">${esc(SDBASE[nm]?.neg||'')}</textarea></div>`).join('')||'<p class="empty">이 씬에 나오는 인물이 없어요</p>'}`;
   const nb=names.filter(nm=>SDBASE[nm]?.pos).length;
   const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 스케치가 빈 컷에 차례로 들어가요">스케치 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label>${naiBusyBtn('draftall','모든 컷 NovelAI 초안','data-dwall data-naigenkey="draftall"')}</div>
     <div class="ct-ratio"><label title="높을수록 스케치에서 멀어지고 NovelAI가 더 많이 그려요">NovelAI 초안 세기 <input type="range" min="0.4" max="0.9" step="0.05" value="${NAI_STR}" data-dwstr> <b>${NAI_STR.toFixed(2)}</b></label><small>식자·대사는 그림에 넣지 않아요</small></div>
@@ -3544,7 +3612,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     <nav class="ct-nav" aria-label="컷 이동"><div class="ct-dots">${L.map(({i})=>{const f=dImg(i,'final'),d=dImg(i,'draft'),s=dImg(i,'sketch');return `<button type="button" class="ct-dot${f?' on':''}${i===CT_CUR?' cur':''}" data-ctgo="${i}" title="${i+1}번 컷 · ${f?'완성':d?'초안까지':s?'스케치까지':'비어 있음'}">${f?'✓':i+1}</button>`}).join('')}</div>
       <label class="ct-filter"><span>안 끝난 컷만</span><input type="checkbox" role="switch" data-ctempty${CT_EMPTY?' checked':''}><i aria-hidden="true"></i></label>
       <span class="ct-keys" title="J·K 다음·이전 컷 · C 지금 컷 SD 설정 통째로 복사 · Ctrl+V 복사한 컷 ③에 붙여 넣기"><span><kbd>J</kbd><kbd>K</kbd>이동</span><span><kbd>C</kbd>설정 복사</span><span><kbd>Ctrl</kbd><kbd>V</kbd>붙여 넣기</span></span></nav>
-    <div class="dw-panels">${dwDet('com',comSum,com)}${dwDet('base',`<b>캐릭터 SD 기본 프롬프트</b><span>${nb}/${names.length}명${names.length&&nb<names.length?' · 비어 있으면 NovelAI 태그로':''}</span>`,base,names.length>0&&!nb)}${dwDet('guide','<b>SD 마감 가이드</b><span>방식 A·B · 경우의 수 · ADetailer · 자주 하는 실수</span>',sdGuide())}</div>`;
+    <div class="dw-panels">${dwDet('com',comSum,com)}${dwDet('base',`<b>캐릭터 SD 기본 프롬프트</b><span>${nb}/${names.length}명${names.length&&nb<names.length?' · 비어 있으면 NovelAI 태그로':''}</span>`,base,names.length>0&&!nb)}${dwDet('guide','<b>SD 마감 가이드</b><span>방식 A·B · 경우의 수 · ADetailer · 자주 하는 실수</span>',sdGuide())}${SDK().dict?dwDet('dict',`<b>SD 사전</b><span>태그 ${SDK().dict.length}개 · 블록 · 쓰지 말 태그 · ControlNet · SD 항목</span>`,sdDictView()):''}</div>`;
   return head+L.map(x=>{const {p,i,o}=x,sk=dImg(i,'sketch'),dr=dImg(i,'draft'),fi=dImg(i,'final'),c=naiCost(draftOpts(x));
     const auto=sdAuto(x),P=sdpOf(x),ad=sdAd(x,P),f=sdFin(x,P),[w,h]=sdSize(x,P),picked=!!sdpPick(i);
     const busy=NAI_GEN.has('draft:'+i)||(DW_INFER&&!!sk&&!dr),next=!sk?'sketch':!dr?'draft':!fi?'sd':'',rough=IMG.rough[roughId(SCENES[SCUR].id,i)];
@@ -3563,6 +3631,11 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
           <div class="dw-copy"><button type="button" class="tpill done" data-dwcopy="${i}" data-k="all" title="프롬프트 + 네거티브 + 세팅 값(PNG Info 꼴) — WebUI 프롬프트 칸에 붙여 넣고 ↙를 누르면 칸에 채워져요"><span class="lg">설정 통째로 </span>복사</button><button type="button" class="tpill" data-dwcopy="${i}" data-k="prompt" title="포지티브 + Negative prompt 줄만">프롬프트만</button></div></div>
         <div class="dw-chips" role="group" aria-label="컷 프리셋">${SDP.filter(q=>!q.post).map(chip).join('')}</div>
         <div class="dw-chips post" role="group" aria-label="후보정 프리셋"><span>후보정</span>${SDP.filter(q=>q.post).map(chip).join('')}</div>
+        <div class="dw-opts">${(()=>{const T=sdCutTags(x),ca=sdCompAuto(x,T),cv=sdEdit(i,'sdcomp'),CL=SDK().comp||[],main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'sdexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'sdtone')||'';
+          const opt=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${esc(t)}</option>`;
+          return `<label><span>구도 블록</span><select data-sdopt="${i}" data-f="sdcomp">${opt('__auto','자동 · '+(CL.find(c=>c.id===ca)?.label||'없음'),cv==null?'__auto':'')}${opt('','없음',cv==null?'__auto':cv)}${CL.map(c=>opt(c.id,c.label,cv==null?'__auto':cv)).join('')}</select></label>`
+            +(K?`<label><span>표정 블록</span><select data-sdopt="${i}" data-f="sdexpr">${opt('__auto','자동 · '+(K.expr[ea]?.label||'웃지 않음(감정 태그)'),ev==null?'__auto':'')}${opt('','감정 태그 그대로',ev==null?'__auto':ev)}${Object.entries(K.expr).map(([k,e])=>opt(k,e.label,ev==null?'__auto':ev)).join('')}</select></label>`:'')
+            +`<label><span>톤 보정</span><select data-sdopt="${i}" data-f="sdtone">${opt('','기본',tv)}${Object.entries(SDK().tone||{}).map(([k,t])=>opt(k,t.label,tv)).join('')}</select></label>`})()}</div>
         <dl class="dw-spec">${spec.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
         <p class="dw-why">${esc(P.when)}${ad.why?` · ADetailer: ${esc(ad.why)}`:''}</p>
         <ol class="dw-todo">${sdTodo(x,P,ad).map(t=>`<li>${t}</li>`).join('')}</ol>
@@ -3573,7 +3646,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     </article>`}).join('')+(CT_EMPTY&&nF===n?'<p class="empty ct-alldone">모든 컷을 마감했어요</p>':'')}
 // ---------- 이벤트 ----------
 (function(){const el=$('#conti');if(!el)return;
-  const rerenderKeep=()=>{const a=document.activeElement,sel=a&&a.matches('[data-sdbase],[data-sdcom]')?[a.dataset.sdbase?`[data-sdbase="${CSS.escape(a.dataset.sdbase)}"][data-f="${a.dataset.f}"]`:`[data-sdcom="${a.dataset.sdcom}"]`,a.selectionStart]:null;renderConti();if(sel){const b=document.querySelector('#conti '+sel[0]);if(b){b.focus();try{b.setSelectionRange(sel[1],sel[1])}catch(_){}}}};
+  const rerenderKeep=()=>{const a=document.activeElement,sel=a&&a.matches('[data-sdbase],[data-sdcom],[data-sddq]')?[a.dataset.sdbase?`[data-sdbase="${CSS.escape(a.dataset.sdbase)}"][data-f="${a.dataset.f}"]`:a.matches('[data-sddq]')?'[data-sddq]':`[data-sdcom="${a.dataset.sdcom}"]`,a.selectionStart]:null;renderConti();if(sel){const b=document.querySelector('#conti '+sel[0]);if(b){b.focus();try{b.setSelectionRange(sel[1],sel[1])}catch(_){}}}};
   el.addEventListener('click',e=>{const t=e.target;
     const tab=t.closest('[data-cttab]');if(tab){CT_TAB=tab.dataset.cttab;try{localStorage.setItem('rough-ct-tab',CT_TAB)}catch(_){}renderConti();return}
     const sl=t.closest('[data-dslot]');if(sl){target={kind:'dslot',key:sl.dataset.dslot};const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=()=>inp.files[0]&&drawAttach(inp.files[0],sl.dataset.dslot);inp.click();return}
@@ -3583,6 +3656,10 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     const u=t.closest('[data-dwuse]');if(u){drawUseDraft(+u.dataset.dwuse);return}
     const rg=t.closest('[data-dwrough]');if(rg){drawUseRough(+rg.dataset.dwrough);return}
     const s=t.closest('[data-dwsdp]');if(s){const i=+s.dataset.dwsdp;CT_CUR=i;setSdp(i,s.dataset.v);renderConti();return}
+    const kb=t.closest('[data-sdkit]');if(kb){const nm=kb.dataset.sdkit,K=SDK().kit?.[kb.dataset.kit];if(!K)return;const had=SDBASE[nm]?.pos;if(had&&!confirm(`${nm}의 SD 기본 프롬프트를 ${K.name} 블록으로 바꿀까요? 지금 적은 프롬프트는 지워져요`))return;
+      SDBASE[nm]={kit:kb.dataset.kit,pos:`${K.front},\n{구도}, {표정},\n${K.face},\n{의상},\n${K.back}`,neg:K.neg};saveSdBase();DW_OPEN.add('base');renderConti();toast(`${nm}: ${K.name} 블록으로 채웠어요 · 컷마다 구도·표정·의상만 바뀌어요`,2600);return}
+    const dt=t.closest('[data-sddt]');if(dt){DW_DT=dt.dataset.sddt;DW_OPEN.add('dict');renderConti();return}
+    const dc=t.closest('[data-sdcp]');if(dc){copyText(dc.dataset.sdcp);return}
     if(t.closest('[data-sdcomreset]')){SDCOM={...SD_COM_DEF};saveSdCom();renderConti();toast('SD 공통 세팅을 기본값으로 돌렸어요');return}
     const c=t.closest('[data-dwcopy]');if(c){const i=+c.dataset.dwcopy,x=naiCuts()[i],P=sdpOf(x),all=c.dataset.k==='all';copyText(all?sdInfo(x,P):sdCopyP(x,P));CT_CUR=i;target={kind:'dslot',key:`${i}|final`};
       toast(all?`${i+1}번 컷 ${P.no} ${P.name} 설정을 복사했어요 · WebUI ${SD_TAB[P.tab]} 프롬프트 칸에 붙여 넣고 ↙ · 마감 그림은 Ctrl+V로 ③에`:`${i+1}번 컷 SD 프롬프트를 복사했어요 · 완성 그림을 Ctrl+V로 붙여 넣으면 ③에 들어가요`,3200);return}});
@@ -3592,8 +3669,10 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
   el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkSketch(t.files);t.value='';return}
+    if(t.matches('[data-sdopt]')){const i=+t.dataset.sdopt,v=t.value;CT_CUR=i;setSdEdit(i,t.dataset.f,v==='__auto'||(t.dataset.f==='sdtone'&&!v)?null:v);renderConti();return}
     if(t.matches('[data-dwstr]')){NAI_STR=+t.value;try{localStorage.setItem('rough-nai-str',String(NAI_STR))}catch(_){}renderConti()}});
   el.addEventListener('input',e=>{const t=e.target;if(t.matches('[data-dwstr]')){const b=t.parentElement.querySelector('b');if(b)b.textContent=(+t.value).toFixed(2);return}
     if(t.matches('[data-sdbase]')){const n=t.dataset.sdbase,f=t.dataset.f;SDBASE[n]||={};SDBASE[n][f]=t.value;if(!SDBASE[n].pos&&!SDBASE[n].neg)delete SDBASE[n];saveSdBase();clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,700);return}
+    if(t.matches('[data-sddq]')){DW_DQ=t.value;clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,350);return}
     if(t.matches('[data-sdcom]')){const k=t.dataset.sdcom,num=typeof SD_COM_DEF[k]==='number';SDCOM[k]=num&&t.value.trim()!==''&&!isNaN(+t.value)?+t.value:t.value;saveSdCom();clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,700)}});
 })();

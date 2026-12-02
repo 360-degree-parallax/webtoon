@@ -16,6 +16,7 @@ python3 tools/plan.py --check-index # index의 §번호가 맞는지, 최신 섹
 | `rough/src/*.js` | `rough/app.js` | `python3 tools/build_app.py` (검사: `--check`) |
 | 연출 DB 시트(Claude Docs) → `rough/db/db.json` | `rough/patterns.json` · `rough/nai-stats.js` · `rough/cuts/index.min.json` | `python3 tools/build_patterns.py && python3 tools/build_nai_stats.py && python3 tools/build_index_min.py` |
 | 시트 xlsx | `rough/db/*.json` 사본 | `python3 tools/sync_db.py 시트1.xlsx 시트2.xlsx` |
+| SD 작업 DB(은휘 가이드 ②~⑤) | `rough/sd-db.js` 그대로 씀(빌드 없음) | — |
 | 배운 동작 내보내기 파일 | `rough/learned-actions.json` | `python3 tools/merge_learned.py 파일.json` (시험 세트로 되돌림 검사 포함) |
 
 중계 서버(`worker/`)는 사이트와 따로 Cloudflare에 배포합니다(`worker/README.md`). GitHub Pages에는 올라가지 않습니다.
