@@ -497,6 +497,30 @@ async function drawBulkSketch(files){const fs=[...files].filter(f=>f.type.starts
 
 // ---------- 화면 ----------
 var DW_OPEN=new Set(),DW_SHUT=new Set();  // 펼친·접은 칸(다시 그려도 유지)
+// §190 크게 보기 — 컷마다 ① 스케치 · ② 초안 · ③ SD 마감을 화면 가득. ←→ 단계(끝에서 다음·이전 컷으로) · ↑↓·J K 컷 · 1 2 3 단계 · Esc 닫기
+const DWV_K=[['sketch','① 스케치'],['draft','② GPT 초안'],['final','③ SD 마감']];
+var DWV=null;
+function dwViewList(){return naiCuts().map(x=>x.i).filter(i=>DWV_K.some(([k])=>dImg(i,k)))}
+function dwViewOpen(i,k){const L=dwViewList();if(!L.length){toast('아직 크게 볼 그림이 없어요');return}
+  if(!L.includes(i))i=L.find(n=>n>=i)??L[L.length-1];if(!k||!dImg(i,k))k=[...DWV_K].reverse().find(([q])=>dImg(i,q))[0];
+  let d=document.getElementById('dwview');if(!d){d=document.createElement('dialog');d.id='dwview';d.className='dwv';d.setAttribute('aria-label','그림 크게 보기');document.body.appendChild(d);
+    d.addEventListener('click',e=>{const t=e.target;const b=t.closest('[data-dwv]');if(b){const[a,q]=b.dataset.dwv.split('|');if(a==='x')return d.close();if(a==='s')return dwViewStep(+q);if(a==='c')return dwViewCut(+q);DWV={i:+a,k:q};return dwViewDraw()}
+      if(t===d||t.classList.contains('dwv-stage'))d.close()});
+    d.addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();dwViewStep(k==='ArrowRight'?1:-1)}else if(k==='ArrowDown'||k==='ArrowUp'||k==='j'||k==='k'||k==='J'||k==='K'||k==='PageDown'||k==='PageUp'){e.preventDefault();dwViewCut(/Down|j|J/.test(k)?1:-1)}
+      else if(k>='1'&&k<='3'){const q=DWV_K[+k-1][0];if(dImg(DWV.i,q)){DWV.k=q;dwViewDraw()}}e.stopPropagation()});
+    d.addEventListener('close',()=>{if(DWV){CT_CUR=DWV.i;DWV=null;if(CT_TAB==='draw'){renderConti();document.querySelector(`#conti .dcard[data-ct="${CT_CUR}"]`)?.scrollIntoView({block:'nearest'})}}})}
+  DWV={i,k};dwViewDraw();if(!d.open)d.showModal()}
+// 단계 넘기기: 이 컷의 다음 그림 → 없으면 다음 컷의 첫 그림
+function dwViewStep(dir){const L=dwViewList(),all=L.flatMap(i=>DWV_K.filter(([k])=>dImg(i,k)).map(([k])=>[i,k])),n=all.findIndex(([i,k])=>i===DWV.i&&k===DWV.k),m=all[n+dir];if(!m)return;DWV={i:m[0],k:m[1]};dwViewDraw()}
+// 컷 넘기기: 같은 단계 그림이 있으면 그것, 없으면 그 컷의 가장 나중 단계
+function dwViewCut(dir){const L=dwViewList(),n=L.indexOf(DWV.i),i=L[n+dir];if(i==null)return;DWV={i,k:dImg(i,DWV.k)?DWV.k:[...DWV_K].reverse().find(([q])=>dImg(i,q))[0]};dwViewDraw()}
+function dwViewDraw(){const d=document.getElementById('dwview');if(!d||!DWV)return;const {i,k}=DWV,L=dwViewList(),n=L.indexOf(i),im=dImg(i,k),p=state.panels[i]?.p||naiCuts().find(x=>x.i===i)?.p||{};
+  const lab=DWV_K.find(q=>q[0]===k)[1],all=L.flatMap(c=>DWV_K.filter(([q])=>dImg(c,q)).map(([q])=>c+q)),pos=all.indexOf(i+k);
+  d.innerHTML=`<header class="dwv-top"><b>컷 ${i+1}</b><small>${n+1} / ${L.length}컷</small><div class="dwv-tabs" role="tablist">${DWV_K.map(([q,t],j)=>`<button type="button" role="tab" data-dwv="${i}|${q}" aria-selected="${q===k}"${dImg(i,q)?'':' disabled'}><kbd>${j+1}</kbd>${t}</button>`).join('')}</div><span class="dwv-act">${esc(p.act||'')}</span><button type="button" class="dwv-x" data-dwv="x" aria-label="닫기 (Esc)">✕</button></header>
+    <div class="dwv-stage"><button type="button" class="dwv-nav l" data-dwv="s|-1"${pos<=0?' disabled':''} aria-label="이전 그림 (←)">‹</button><img src="${im.src}" alt="${i+1}번 컷 ${lab}"><button type="button" class="dwv-nav r" data-dwv="s|1"${pos>=all.length-1?' disabled':''} aria-label="다음 그림 (→)">›</button></div>
+    <footer class="dwv-strip">${L.map(c=>`<div class="dwv-cut${c===i?' cur':''}"><small>${c+1}</small>${DWV_K.map(([q,t])=>{const m=dImg(c,q);return m?`<button type="button" data-dwv="${c}|${q}" aria-pressed="${c===i&&q===k}" title="컷 ${c+1} ${t}"><img src="${m.src}" alt=""></button>`:''}).join('')}</div>`).join('')}</footer>
+    <p class="dwv-help">← → 단계 · ↑ ↓ 컷 · 1 2 3 단계 · Esc 닫기</p>`;
+  d.querySelector('.dwv-cut.cur')?.scrollIntoView({block:'nearest',inline:'center'});d.querySelector('.dwv-x').focus({preventScroll:true})}
 const dwDet=(key,sum,body,open)=>`<details class="dw-det" data-dwdet="${esc(key)}"${(open&&!DW_SHUT.has(key))||DW_OPEN.has(key)?' open':''}><summary>${sum}</summary><div class="dw-detb">${body}</div></details>`;
 function sdGuide(){const row=p=>`<tr><td><b>${p.no} ${p.name}</b></td><td>${SD_TAB[p.tab]}</td><td>${p.cnR||'—'}</td><td>${p.dnR||(p.dn!=null?p.dn:p.hires?'— (Hires '+SDCOM.hrDn+')':'—')}</td><td>${p.ad?'켬':'끔'}</td></tr>`;
   return `<div class="dw-guide"><h5>방식 나누기</h5><ul><li><b>방식 A · txt2img + ControlNet</b> — 얼굴이 큰 컷. 초벌의 얼굴은 버리고 구도만 빌려 SD가 새로 그림</li><li><b>방식 B · img2img + 높은 디노이즈 + ControlNet</b> — 반신~전신. 의상·배경·색감은 살리고 그림체를 크게 바꿈, 구도는 ControlNet이 붙잡음</li><li>낮은 디노이즈만으로는 그림체가 거의 안 바뀌고, 높은 디노이즈만 주면 구도가 무너짐</li></ul>
@@ -554,6 +578,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     <div class="ct-progw"><div class="ct-prog" role="progressbar" aria-label="SD 완성 컷" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nF}"><i style="width:${pct}%"></i></div><span>${nF}/${n}</span></div></div>
     <nav class="ct-nav" aria-label="컷 이동"><div class="ct-dots">${L.map(({i})=>{const f=dImg(i,'final'),d=dImg(i,'draft'),s=dImg(i,'sketch');return `<button type="button" class="ct-dot${f?' on':''}${i===CT_CUR?' cur':''}" data-ctgo="${i}" title="${i+1}번 컷 · ${f?'완성':d?'초안까지':s?'스케치까지':'비어 있음'}">${f?'✓':i+1}</button>`}).join('')}</div>
       <label class="ct-filter"><span>안 끝난 컷만</span><input type="checkbox" role="switch" data-ctempty${CT_EMPTY?' checked':''}><i aria-hidden="true"></i></label>
+      <button type="button" class="tpill dw-vbtn" data-dwview="" title="컷마다 스케치·초안·SD 마감을 크게 넘겨 봐요 · ←→ 단계 · ↑↓ 컷">크게 보기</button>
       <span class="ct-keys" title="J·K 다음·이전 컷 · C 지금 컷 SD 설정 통째로 복사 · Ctrl+V 복사한 컷 ③에 붙여 넣기"><span><kbd>J</kbd><kbd>K</kbd>이동</span><span><kbd>C</kbd>설정 복사</span><span><kbd>Ctrl</kbd><kbd>V</kbd>붙여 넣기</span></span></nav>
     <div class="dw-panels">${dwDet('com',comSum,com)}${dwDet('base',`<b>캐릭터 SD 기본 프롬프트</b><span>${nb}/${names.length}명${names.length&&nb<names.length?' · 비어 있으면 NovelAI 태그로':''}</span>`,base,names.length>0&&!nb)}${dwDet('guide','<b>SD 마감 가이드</b><span>방식 A·B · 경우의 수 · ADetailer · 자주 하는 실수</span>',sdGuide())}${SDK().dict?dwDet('dict',`<b>SD 사전</b><span>태그 ${SDK().dict.length}개 · 블록 · 쓰지 말 태그 · ControlNet · SD 항목</span>`,sdDictView()):''}</div>`;
   L.forEach(({i})=>{const r=dImg(i,'sketch');if(r&&r.color===undefined){r.color=null;imgIsColor(r.src).then(c=>{r.color=c;idb.put(r);if(c&&CT_TAB==='draw')renderConti()})}});
@@ -562,7 +587,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     const busy=NAI_GEN.has('draft:'+i)||(DW_INFER&&!!sk&&!dr),next=!sk?'sketch':!dr?'draft':!fi?'sd':'',rough=IMG.rough[roughId(SCENES[SCUR].id,i)];
     // ① 스케치는 작가가 넣음 · ② 초안은 「초안 만들기」를 눌러야 NovelAI가 만들고(자동 생성 없음), 작가가 직접 넣을 수도 있음(만드는 중엔 막음) · ③은 SD 마감 결과(WebUI에서 만든 그림을 받아 두는 칸)
     const ph={sketch:['<b>+</b>스케치를 넣어 주세요','눌러서 고르기 · 끌어다 놓기 · Ctrl+V'],draft:busy?['<i class="dw-spin" aria-hidden="true"></i>만드는 중',DW_INFER?'Claude가 스케치를 읽는 중':'NovelAI가 그리는 중']:sk?['GPT 초안','아래 「초안 만들기」를 누르면 만들어요 · 직접 넣기: 눌러서 고르기 · 끌어다 놓기 · Ctrl+V']:['GPT 초안','스케치를 넣고 「초안 만들기」를 눌러요 · 직접 넣기: 눌러서 고르기 · 끌어다 놓기 · Ctrl+V'],final:['SD 마감 결과','아래 SD 마감대로 WebUI에서 만든 그림 · Ctrl+V로 받아요']};
-    const slot=(kind,label,im,extra)=>{const nx=next===kind,up=!(busy&&kind==='draft');return `<div class="dw-slot${nx?' dw-next':''}"><div class="drop dw-drop${im?' has':''}${nx?' dw-next':''}${up?'':' dw-auto'}${busy&&kind==='draft'?' busy':''}" style="aspect-ratio:${o.size.w}/${o.size.h}"${up?` tabindex="0" role="button" data-dslot="${i}|${kind}" aria-label="${i+1}번 컷 ${label} ${im?'바꾸기':'넣기'}"`:''}>${im?`<img src="${im.src}" alt="${i+1}번 컷 ${label}">`:`<span class="ct-plus${nx?' dw-ask':''}">${ph[kind][0]}<small>${ph[kind][1]}</small></span>`}</div><div class="dw-cap"><b>${label}</b>${nx&&kind==='sketch'?'<span class="dw-nx">여기부터</span>':''}${extra||''}</div></div>`};
+    const slot=(kind,label,im,extra)=>{const nx=next===kind,up=!(busy&&kind==='draft');return `<div class="dw-slot${nx?' dw-next':''}">${im?`<button type="button" class="dw-zbtn" data-dwview="${i}|${kind}" title="크게 보기 · ←→ 단계 · ↑↓ 컷" aria-label="${i+1}번 컷 ${label} 크게 보기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`:''}<div class="drop dw-drop${im?' has':''}${nx?' dw-next':''}${up?'':' dw-auto'}${busy&&kind==='draft'?' busy':''}" style="aspect-ratio:${o.size.w}/${o.size.h}"${up?` tabindex="0" role="button" data-dslot="${i}|${kind}" aria-label="${i+1}번 컷 ${label} ${im?'바꾸기':'넣기'}"`:''}>${im?`<img src="${im.src}" alt="${i+1}번 컷 ${label}">`:`<span class="ct-plus${nx?' dw-ask':''}">${ph[kind][0]}<small>${ph[kind][1]}</small></span>`}</div><div class="dw-cap"><b>${label}</b>${nx&&kind==='sketch'?'<span class="dw-nx">여기부터</span>':''}${extra||''}</div></div>`};
     const chip=q=>`<button type="button" class="dw-chip" data-dwsdp="${i}" data-v="${q.id}" aria-pressed="${q.id===P.id}" title="${esc(q.when)}">${q.no} ${q.name}${q.id===auto.id?' <small>추천</small>':''}</button>`;
     const spec=[['탭',`${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` <small>${P.way}</small>`:''}`],['ControlNet',P.cn?`${P.cn[0]} <small>/ ${P.cn[1]}~${P.cn[2]}</small>`:'끔'],['디노이즈',P.hires?`— <small>Hires ${SDCOM.hrDn}</small>`:P.dn!=null?String(P.dn):'—'],['ADetailer',ad.on?`켬 <small>${ad.dn}</small>`:'끔'],['크기',`${w}×${h}`],...(P.inp?[['마스크',`blur ${P.inp.blur} <small>· padding ${P.inp.pad}</small>`]]:[])];
     const pk=`${i}|p`,tip=P.tab==='txt2img'?SD_TIP.A:P.tab==='inpaint'?SD_TIP.inp:SD_TIP.B,peIn=PE_OPEN.startsWith(`${i}|sd`),own=!P.post||P.id==='faceinp';
@@ -624,6 +649,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     if(t.closest('[data-sdcheck]')){sdCheck();return}
     const sg=t.closest('[data-sdgen]');if(sg){CT_CUR=+sg.dataset.sdgen;sdGen(+sg.dataset.sdgen);return}
     if(t.closest('[data-sdgenall]')){sdGenAll();return}
+    const vw=t.closest('[data-dwview]');if(vw){const[a,k]=vw.dataset.dwview.split('|');dwViewOpen(a===''?CT_CUR:+a,k);return}
     const lv=t.closest('[data-sdlv]');if(lv){sdLvSet(+lv.dataset.sdlv,lv.dataset.f,lv.dataset.v);return}
     const tb=t.closest('[data-sdtip]');if(tb){sdTipApply(+tb.dataset.sdtip,+tb.dataset.j);return}
     const sg2=t.closest('[data-sdseg]');if(sg2){const i=+sg2.dataset.sdseg;CT_CUR=i;setSdEdit(i,sg2.dataset.f,sg2.dataset.v||null);renderConti();return}

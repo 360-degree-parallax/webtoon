@@ -1691,6 +1691,27 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-lv button:disabled{opacity:.5;cursor:default}
 #conti .dw-lvn{grid-column:-2;color:var(--tg5);font-size:12px}
 #conti .dw-tipgs{display:grid;gap:8px}#conti .dw-tipg>b{display:block;font-size:12px;color:var(--tg5);margin:0 0 4px}#conti .dw-tipg .dw-chips{margin:0}
+/* §190 크게 보기 */
+#conti .dw-slot{position:relative}
+#conti .dw-zbtn{position:absolute;top:6px;right:6px;z-index:2;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;opacity:.75}
+#conti .dw-zbtn:hover,#conti .dw-zbtn:focus-visible{opacity:1}
+.dwv{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#111214;color:#eee;display:none;grid-template-rows:auto 1fr auto auto}
+.dwv[open]{display:grid}.dwv::backdrop{background:rgba(0,0,0,.6)}
+.dwv-top{display:flex;align-items:center;gap:12px;padding:10px 16px;min-width:0}.dwv-top>b{font-size:16px}.dwv-top>small{color:#999}
+.dwv-tabs{display:flex;gap:4px}.dwv-tabs button{border:1px solid #444;background:transparent;color:#ccc;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.dwv-tabs button kbd{font:inherit;font-size:11px;color:#888;margin-right:5px}
+.dwv-tabs button[aria-selected=true]{background:#fff;color:#111;border-color:#fff}.dwv-tabs button:disabled{opacity:.3;cursor:default}
+.dwv-act{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aaa;font-size:13px}
+.dwv-x{border:0;background:transparent;color:#ddd;font-size:20px;cursor:pointer;padding:4px 8px}
+.dwv-stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 56px}
+.dwv-stage img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 4px 30px rgba(0,0,0,.5);background:#fff}
+.dwv-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:72px;border:0;border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font-size:36px;cursor:pointer}
+.dwv-nav.l{left:6px}.dwv-nav.r{right:6px}.dwv-nav:hover{background:rgba(255,255,255,.18)}.dwv-nav:disabled{opacity:.2;cursor:default}
+.dwv-strip{display:flex;gap:10px;overflow-x:auto;padding:10px 16px 4px}
+.dwv-cut{display:flex;gap:3px;align-items:flex-end;padding:4px;border-radius:8px;flex-shrink:0}.dwv-cut.cur{background:rgba(255,255,255,.12)}.dwv-cut small{color:#999;font-size:11px;align-self:flex-start;margin-right:2px}
+.dwv-cut button{padding:0;border:2px solid transparent;border-radius:5px;background:none;cursor:pointer;line-height:0}.dwv-cut button[aria-pressed=true]{border-color:#fff}
+.dwv-cut img{height:56px;width:auto;border-radius:3px}
+.dwv-help{margin:0;padding:2px 16px 10px;color:#777;font-size:12px;text-align:center}
 /* §187 SD 진행바 멈추기 */
 #conti .dw-pbar .dw-pstop{margin-left:8px;font-size:12px;color:var(--tg5)}
 #conti .dw-pbar .dw-pstop:hover{color:#e5484d}
