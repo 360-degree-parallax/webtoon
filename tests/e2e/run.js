@@ -296,10 +296,13 @@ test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD
   // SD 마감 상세 설정(§179): 이 컷만 Weight·시작·끝·디노이즈·ADetailer·Steps·CFG·Seed → 요청과 설정 복사에 그대로
   await ev(() => renderConti());
   for (const [f, v] of [['sdcnw', '0.7'], ['sdcne', '0.5'], ['sddn', '0.65'], ['sdsteps', '30'], ['sdcfg', '6'], ['sdseed', '1234']]) await p.fill(`#conti [data-sdset="0"][data-f="${f}"]`, v).then(() => p.dispatchEvent(`#conti [data-sdset="0"][data-f="${f}"]`, 'change'));
-  await p.selectOption('#conti [data-sdset="0"][data-f="sdad"]', 'off'); await p.waitForTimeout(200);
+  await p.click('#conti [data-sdseg="0"][data-f="sdad"][data-v="off"]'); await p.waitForTimeout(150);
+  await p.click('#conti [data-sdsize="0"][data-l="1408"]'); await p.waitForTimeout(150);
+  const sz = await ev(() => { const x = naiCuts()[0], a = sdSizeAuto(x, sdpOf(x)), s = sdSize(x, sdpOf(x)); return { a, s }; });
+  assert(Math.max(...sz.s) === 1408 && sz.s.every(v => v % 64 === 0) && Math.abs(sz.s[0] / sz.s[1] - sz.a[0] / sz.a[1]) < 0.06, '크기: 긴 쪽 1408 · 비율 유지 · 64 배수(§180) ' + JSON.stringify(sz));
   sdReq.length = 0; await ev(() => sdGen(0));
   const st = sdReq[0] && sdReq[0][1], stInfo = await ev(() => { const x = naiCuts()[0]; return sdInfo(x, sdpOf(x)); });
-  assert(st && st.alwayson_scripts.controlnet.args[0].weight === 0.7 && st.alwayson_scripts.controlnet.args[0].guidance_end === 0.5 && st.denoising_strength === 0.65 && st.steps === 30 && st.cfg_scale === 6 && st.seed === 1234 && !st.alwayson_scripts.ADetailer && /Steps: 30, .*CFG scale: 6, Seed: 1234, .*Denoising strength: 0\.65, .*Weight: 0\.7, .*Guidance End: 0\.5/.test(stInfo) && !/ADetailer model/.test(stInfo), 'SD 마감 상세 설정 → 요청 · 설정 통째로 복사 ' + JSON.stringify(st && { w: st.alwayson_scripts.controlnet.args[0].weight, dn: st.denoising_strength, steps: st.steps, seed: st.seed }));
+  assert(st && st.alwayson_scripts.controlnet.args[0].weight === 0.7 && st.alwayson_scripts.controlnet.args[0].guidance_end === 0.5 && st.denoising_strength === 0.65 && st.steps === 30 && st.cfg_scale === 6 && st.seed === 1234 && !st.alwayson_scripts.ADetailer && Math.max(st.width, st.height) === 1408 && /Steps: 30, .*CFG scale: 6, Seed: 1234, .*Denoising strength: 0\.65, .*Weight: 0\.7, .*Guidance End: 0\.5/.test(stInfo) && !/ADetailer model/.test(stInfo), 'SD 마감 상세 설정 → 요청 · 설정 통째로 복사 ' + JSON.stringify(st && { w: st.alwayson_scripts.controlnet.args[0].weight, dn: st.denoising_strength, steps: st.steps, seed: st.seed }));
   await p.click('#conti [data-sdsetreset="0"]'); await p.waitForTimeout(150);
   assert(await ev(() => SD_CUT_F.every(f => sdEdit(0, f) == null) && sdpOf(naiCuts()[0]).cn[0] === 0.8), '「이 컷 설정 모두 처음으로」');
   // 결과 보고 조절하기 버튼(§176): 누르면 이 컷 값만 바꿔 다시 생성

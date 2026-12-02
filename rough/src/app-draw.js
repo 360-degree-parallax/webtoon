@@ -50,7 +50,7 @@ const sdpPick=i=>{const k=sdpKey(i);return k<0?null:(SCENES[SCUR].pageEdits||[])
 function setSdp(i,id){const k=sdpKey(i);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(id)ed.sdp=id;else delete ed.sdp;for(const f of SD_PRESET_F)delete ed[f];saveScenes()}
 // 프리셋 + 컷마다 SD 마감 「상세 설정」·「결과 보고 조절하기」로 바꾼 값 — 프리셋에 딸린 값(ControlNet·디노이즈)은 프리셋을 바꾸면 지움
 //   sdcnw·sdcns·sdcne = ControlNet Weight·시작·끝 · sddn = 디노이즈 · sdhrdn = Hires 디노이즈 / sdad(on|off)·sdaddn = ADetailer · sdsteps·sdcfg·sdseed = 컷마다 Steps·CFG·Seed
-var SD_PRESET_F=['sdcnw','sdcns','sdcne','sddn','sdhrdn'],SD_CUT_F=[...SD_PRESET_F,'sdad','sdaddn','sdsteps','sdcfg','sdseed'];
+var SD_PRESET_F=['sdcnw','sdcns','sdcne','sddn','sdhrdn'],SD_CUT_F=[...SD_PRESET_F,'sdad','sdaddn','sdsteps','sdcfg','sdseed','sdw','sdh'];
 const sdpBase=x=>SDP_BY[sdpPick(x.i)]||SDP_BY[sdAuto(x).id];
 const sdpOf=x=>{const B=sdpBase(x),e=f=>sdEdit(x.i,f),w=e('sdcnw'),s=e('sdcns'),en=e('sdcne'),d=e('sddn');if(w==null&&s==null&&en==null&&d==null)return B;
   return{...B,...(B.cn?{cn:[w!=null?+w:B.cn[0],s!=null?+s:B.cn[1],en!=null?+en:B.cn[2]]}:{}),...(d!=null&&B.dn!=null?{dn:+d}:{})}};
@@ -203,7 +203,9 @@ function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name
   const adNeg=uniqTags([...sdTags(K?.adNeg||SDCOM.adNeg),...propNames.map(t=>`(${t}:1.4)`)]).filter(t=>!adNames.has(sdName(t))).join(', ');
   const e=promptEditOf(x.i);if(e?.sdad!=null)adPos=e.sdad;
   return{pos,neg,adPos,adNeg,note,C:b.C,E,K}}
-const sdSize=(x,P)=>{if(P.inp)return[P.inp.size,P.inp.size];if(typeof refMode==='function'&&refMode(x.i)==='ref'){const d=draftDim(x),k=Math.sqrt(1024*1024/(d[0]*d[1])),sn=v=>Math.max(64,Math.round(v*k/64)*64);return[sn(d[0]),sn(d[1])]}return[x.o.size.w,x.o.size.h]};  // 레퍼런스 컷은 초벌(레퍼런스) 비율 · SDXL 64 배수
+// 크기: 컷에서 직접 정했으면(sdw·sdh, 64 배수) 그 값, 아니면 자동(인페인트 정사각 · 레퍼런스 비율 · 컷 비율)
+const sdSize=(x,P)=>{const w=sdEdit(x.i,'sdw'),h=sdEdit(x.i,'sdh');return w!=null&&h!=null?[+w,+h]:sdSizeAuto(x,P)};
+const sdSizeAuto=(x,P)=>{if(P.inp)return[P.inp.size,P.inp.size];if(typeof refMode==='function'&&refMode(x.i)==='ref'){const d=draftDim(x),k=Math.sqrt(1024*1024/(d[0]*d[1])),sn=v=>Math.max(64,Math.round(v*k/64)*64);return[sn(d[0]),sn(d[1])]}return[x.o.size.w,x.o.size.h]};  // 레퍼런스 컷은 초벌(레퍼런스) 비율 · SDXL 64 배수
 const sdQ=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\s*\n\s*/g,' ')+'"';
 // WebUI 생성 정보(PNG Info와 같은 꼴) — 프롬프트 칸에 붙여 넣고 ↙(Read generation parameters) 누르면 값이 칸에 들어감
 function sdInfo(x,P){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),[w,h]=sdSize(x,P);
@@ -286,18 +288,43 @@ async function sdGen(i){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),src=P
 async function sdGenAll(){const todo=naiCuts().filter(x=>dImg(x.i,'draft')&&!dImg(x.i,'final')&&sdpOf(x).tab!=='inpaint').map(x=>x.i);if(!todo.length){toast('초안이 있고 SD 마감이 없는 컷이 없어요');return}
   if(RUN_ALL.sd)return;RUN_ALL.sd={k:0,n:todo.length};try{for(const i of todo){RUN_ALL.sd.cur=i;if(!(await sdGen(i)))break;RUN_ALL.sd.k++}}finally{RUN_ALL.sd=null;renderConti()}}  // WebUI는 한 번에 하나 — 차례로, 실패하면 멈춤
 // ---------- SD 마감 「상세 설정」 — 이 컷만 바꾸는 값(비우면 프리셋·공통 세팅 값) · 바꾸면 「SD로 생성」·「설정 통째로 복사」에 그대로 들어감 ----------
-function sdSetHtml(x,P,ad){const i=x.i,B=sdpBase(x),C=sdComOf(x),e=f=>sdEdit(i,f),[w,h]=sdSize(x,P),adA=sdAdAuto(x,P);
-  const num=(f,lab,val,def,step,min,max,tip)=>`<label class="dw-set${e(f)!=null?' on':''}" title="${esc(tip||'')}"><span>${lab}</span><input type="number" data-sdset="${i}" data-f="${f}" value="${val}" step="${step}" min="${min}" max="${max}" placeholder="${def}" inputmode="decimal"><small>${e(f)!=null?`기본 ${def}`:'기본'}</small></label>`;
-  const box=[];
-  box.push(`<label class="dw-set"><span>탭</span><b>${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` <small>${P.way}</small>`:''}</b></label>`,`<label class="dw-set"><span>크기</span><b>${w}×${h}</b></label>`);
-  if(P.cn)box.push(num('sdcnw','ControlNet Weight',P.cn[0],B.cn[0],0.05,0,2,'높이면 초벌 구도를 더 따르고, 낮추면 SD가 더 자유롭게 그려요'),num('sdcns','ControlNet 시작',P.cn[1],B.cn[1],0.05,0,1,'Guidance Start'),num('sdcne','ControlNet 끝',P.cn[2],B.cn[2],0.05,0,1,'Guidance End · 낮추면 뒤쪽 스텝은 SD가 자유롭게'));
-  if(P.tab!=='txt2img'&&B.dn!=null)box.push(num('sddn','디노이즈',P.dn,B.dn,0.05,0,1,'높이면 그림체가 더 많이 바뀌고, 낮추면 초안을 더 살려요'));
-  if(P.hires)box.push(num('sdhrdn','Hires 디노이즈',C.hrDn,SDCOM.hrDn,0.05,0,1,'Hires fix 두 번째 패스 디노이즈'));
-  const av=e('sdad')||'';box.push(`<label class="dw-set${av?' on':''}"><span>ADetailer</span><select data-sdset="${i}" data-f="sdad"><option value=""${!av?' selected':''}>자동 · ${adA.on?'켬':'끔'}</option><option value="on"${av==='on'?' selected':''}>켬</option><option value="off"${av==='off'?' selected':''}>끔</option></select><small>${esc(ad.why||'')}</small></label>`);
-  if(ad.on)box.push(num('sdaddn','ADetailer 디노이즈',ad.dn,adA.dn||P.adDn||0.4,0.05,0,1,'얼굴을 다시 그리는 세기'));
-  box.push(num('sdsteps','Steps',C.steps,SDCOM.steps,1,1,150,'이 컷만 · 비우면 공통 세팅'),num('sdcfg','CFG',C.cfg,SDCOM.cfg,0.5,1,30,'이 컷만 · 비우면 공통 세팅'),num('sdseed','Seed',C.seed,-1,1,-1,4294967295,'-1이면 매번 랜덤 · 마음에 든 결과의 시드를 넣으면 비슷하게 다시 나와요'));
-  const any=SD_CUT_F.some(f=>e(f)!=null);
-  return `<div class="dw-sets" role="group" aria-label="${i+1}번 컷 SD 상세 설정"><div class="dw-setsh"><b>상세 설정</b><small>이 컷만 바뀌어요 · 「SD로 생성」·「설정 통째로 복사」에 그대로 들어가요 · 샘플러·스케줄러·모델은 SD 공통 세팅에서</small>${any?`<button type="button" class="link" data-sdsetreset="${i}">이 컷 설정 모두 처음으로</button>`:''}</div><div class="dw-setg">${box.join('')}</div></div>`}
+// 토스 디자인 시스템 느낌으로: 카드 안 섹션(크기 · ControlNet · 디노이즈 · ADetailer · 생성) · 값은 큰 숫자 + 슬라이더 · 범위·비율은 그림으로 보여 줌
+function sdSetHtml(x,P,ad){const i=x.i,B=sdpBase(x),C=sdComOf(x),e=f=>sdEdit(i,f),[w,h]=sdSize(x,P),[aw,ah]=sdSizeAuto(x,P),adA=sdAdAuto(x,P);
+  const chg=f=>e(f)!=null,dot=f=>chg(f)?'<i class="tds-dot" aria-label="바꿈"></i>':'';
+  const num=(f,val,def,step,min,max,lab)=>`<input class="tds-num" type="number" data-sdset="${i}" data-f="${f}" value="${val}" step="${step}" min="${min}" max="${max}" placeholder="${def}" inputmode="decimal" aria-label="${esc(lab)}">`;
+  const rng=(f,val,step,min,max,lab)=>`<input class="tds-rng" type="range" data-sdrng="${i}" data-f="${f}" value="${val}" step="${step}" min="${min}" max="${max}" aria-label="${esc(lab)}" style="--v:${((val-min)/(max-min)*100).toFixed(1)}%">`;
+  const row=(f,lab,val,def,step,min,max,lo,hi,tip)=>`<div class="tds-row${chg(f)?' on':''}" title="${esc(tip||'')}"><div class="tds-rowh"><span>${lab}${dot(f)}</span>${num(f,val,def,step,min,max,lab)}</div>${rng(f,val,step,min,max,lab)}<div class="tds-ends"><small>${lo}</small><small>${chg(f)?`기본 ${def}`:''}</small><small>${hi}</small></div></div>`;
+  const sec=(t,sub,body)=>`<section class="tds-sec"><header><b>${t}</b>${sub?`<small>${sub}</small>`:''}</header>${body}</section>`;
+  const S=[];
+  // 크기 — 비율 미리보기 · 너비·높이(64 배수) · 긴 쪽 빠른 선택 · Hires 후 크기
+  const mx=Math.max(w,h),bw=Math.round(w/mx*84),bh=Math.round(h/mx*84),hr=P.hires?[Math.round(w*C.hrScale/8)*8,Math.round(h*C.hrScale/8)*8]:null,L=Math.max(w,h);
+  const chip=l=>`<button type="button" class="tds-chip" data-sdsize="${i}" data-l="${l}" aria-pressed="${!chg('sdw')&&!chg('sdh')?false:L===l}">긴 쪽 ${l}</button>`;
+  S.push(sec('크기',`${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` · ${P.way}`:''}`,`<div class="tds-size${chg('sdw')?' on':''}"><div class="tds-frame" aria-hidden="true"><i style="width:${bw}px;height:${bh}px"><span>${w}×${h}</span></i></div><div class="tds-sizef"><div class="tds-wh"><label><small>너비</small>${num('sdw',w,aw,64,256,2048,'너비')}</label><span>×</span><label><small>높이</small>${num('sdh',h,ah,64,256,2048,'높이')}</label></div><div class="tds-chips"><button type="button" class="tds-chip" data-sdsize="${i}" data-l="" aria-pressed="${!chg('sdw')}">자동 ${aw}×${ah}</button>${[1024,1216,1408].map(chip).join('')}</div><small class="tds-help">${hr?`Hires 후 ${hr[0]}×${hr[1]} · `:''}64 배수로 맞춰요 · 클수록 오래 걸려요</small></div></div>`));
+  // ControlNet — Weight 슬라이더 · 시작~끝 구간을 스텝 막대에 그려 줌
+  if(P.cn){const[cw,cs,ce]=P.cn;
+    S.push(sec('ControlNet',`${esc(SDCOM.cnMod)} · 초안 선을 얼마나 따를지`,row('sdcnw','Weight',cw,B.cn[0],0.05,0,1.5,'자유롭게','초안 그대로','높이면 초벌 구도를 더 따르고, 낮추면 SD가 더 자유롭게 그려요')+
+      `<div class="tds-row${chg('sdcns')||chg('sdcne')?' on':''}"><div class="tds-rowh"><span>적용 구간${dot('sdcns')||dot('sdcne')}</span><span class="tds-pair">${num('sdcns',cs,B.cn[1],0.05,0,1,'ControlNet 시작')}<span>~</span>${num('sdcne',ce,B.cn[2],0.05,0,1,'ControlNet 끝')}</span></div><div class="tds-span" aria-hidden="true"><i style="left:${cs*100}%;width:${Math.max(0,(ce-cs)*100)}%"></i></div><div class="tds-ends"><small>첫 스텝</small><small>${Math.round(cs*C.steps)}~${Math.round(ce*C.steps)} / ${C.steps} 스텝에 적용</small><small>마지막 스텝</small></div></div>`))}
+  // 디노이즈
+  const dn=[];if(P.tab!=='txt2img'&&B.dn!=null)dn.push(row('sddn','디노이즈',P.dn,B.dn,0.05,0,1,'초안 유지','많이 바뀜','높이면 그림체가 더 많이 바뀌고, 낮추면 초안을 더 살려요'));
+  if(P.hires)dn.push(row('sdhrdn','Hires 디노이즈',C.hrDn,SDCOM.hrDn,0.05,0,1,'선명하게만','다시 그림','Hires fix 두 번째 패스 디노이즈'));
+  if(dn.length)S.push(sec('디노이즈','',dn.join('')));
+  // ADetailer — 세그먼트(자동·켬·끔) · 세기
+  const av=e('sdad')||'',seg=(v,t)=>`<button type="button" role="radio" data-sdseg="${i}" data-f="sdad" data-v="${v}" aria-checked="${av===v}">${t}</button>`;
+  S.push(sec('ADetailer',esc(ad.why||''),`<div class="tds-seg" role="radiogroup" aria-label="ADetailer">${seg('',`자동 · ${adA.on?'켬':'끔'}`)}${seg('on','켬')}${seg('off','끔')}</div>${ad.on?row('sdaddn','얼굴 다시 그리기',ad.dn,adA.dn||P.adDn||0.4,0.05,0,1,'살짝','많이','얼굴을 다시 그리는 세기'):''}`));
+  // 생성 — Steps · CFG · Seed
+  S.push(sec('생성',`${esc(SDCOM.sampler)} · ${esc(SDCOM.sched)} · 모델·샘플러는 SD 공통 세팅에서`,`<div class="tds-trio"><label class="${chg('sdsteps')?'on':''}"><small>Steps${dot('sdsteps')}</small>${num('sdsteps',C.steps,SDCOM.steps,1,1,150,'Steps')}</label><label class="${chg('sdcfg')?'on':''}"><small>CFG${dot('sdcfg')}</small>${num('sdcfg',C.cfg,SDCOM.cfg,0.5,1,30,'CFG')}</label><label class="${chg('sdseed')?'on':''}"><small>Seed${dot('sdseed')}</small><span class="tds-seed">${num('sdseed',C.seed,-1,1,-1,4294967295,'Seed')}<button type="button" class="tds-chip" data-sdsetclr="${i}" data-f="sdseed" title="-1 · 매번 랜덤">랜덤</button></span></label></div>`));
+  const any=SD_CUT_F.some(chg);
+  return `<div class="dw-sets tds" role="group" aria-label="${i+1}번 컷 SD 상세 설정"><div class="dw-setsh"><b>상세 설정</b><small>이 컷만 바뀌어요 · 「SD로 생성」·「설정 통째로 복사」에 그대로 들어가요</small>${any?`<button type="button" class="tds-txtbtn" data-sdsetreset="${i}">모두 처음으로</button>`:''}</div>${S.join('')}</div>`}
+// 상세 설정 값 저장(숫자 칸·슬라이더 공통) — 기본값과 같거나 비우면 지움 · 크기는 너비·높이를 함께
+function sdSetSave(i,f,raw,lo,hi){const x=naiCuts()[i];if(!x)return;CT_CUR=i;const v=String(raw).trim();
+  if(f==='sdw'||f==='sdh'){const P=sdpOf(x),[aw,ah]=sdSizeAuto(x,P),[cw,ch]=sdSize(x,P);let n=v===''?null:Math.round(Math.min(2048,Math.max(256,+v))/64)*64;
+    let W=f==='sdw'?(n??aw):cw,H=f==='sdh'?(n??ah):ch;if(W===aw&&H===ah){setSdEdit(i,'sdw',null);setSdEdit(i,'sdh',null)}else{setSdEdit(i,'sdw',W);setSdEdit(i,'sdh',H)}renderConti();return}
+  const n=v===''?null:Math.min(hi,Math.max(lo,+v)),P=sdpBase(x),C=SDCOM,ad=sdAdAuto(x,P);
+  const def={sdcnw:P.cn?.[0],sdcns:P.cn?.[1],sdcne:P.cn?.[2],sddn:P.dn,sdhrdn:C.hrDn,sdaddn:ad.dn||P.adDn||0.4,sdsteps:C.steps,sdcfg:C.cfg,sdseed:-1}[f];
+  setSdEdit(i,f,n==null||!isFinite(n)||n===+def?null:(f==='sdsteps'||f==='sdseed'?Math.round(n):Math.round(n*100)/100));renderConti()}
+// 긴 쪽 빠른 선택: 자동 크기 비율 그대로 긴 쪽을 l로(64 배수) · l이 없으면 자동
+function sdSizeLong(i,l){const x=naiCuts()[i];if(!x)return;const[aw,ah]=sdSizeAuto(x,sdpOf(x));CT_CUR=i;
+  if(!l){setSdEdit(i,'sdw',null);setSdEdit(i,'sdh',null)}else{const k=l/Math.max(aw,ah),r=v=>Math.max(256,Math.round(v*k/64)*64);setSdEdit(i,'sdw',r(aw));setSdEdit(i,'sdh',r(ah))}renderConti()}
 // ---------- 진행바 — SD는 WebUI 진행률(/progress)·남은 시간, NovelAI는 진행률을 주지 않아 움직이는 막대 · 「모든 컷」은 k/n컷 ----------
 var SD_PROG=new Map(),RUN_ALL={sd:null,nai:null};
 const sdEta=s=>s>=60?`약 ${Math.floor(s/60)}분 ${Math.round(s%60)}초 남음`:s>=1?`약 ${Math.round(s)}초 남음`:'';
@@ -514,6 +541,9 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     const sg=t.closest('[data-sdgen]');if(sg){CT_CUR=+sg.dataset.sdgen;sdGen(+sg.dataset.sdgen);return}
     if(t.closest('[data-sdgenall]')){sdGenAll();return}
     const tb=t.closest('[data-sdtip]');if(tb){sdTipApply(+tb.dataset.sdtip,+tb.dataset.j);return}
+    const sg2=t.closest('[data-sdseg]');if(sg2){const i=+sg2.dataset.sdseg;CT_CUR=i;setSdEdit(i,sg2.dataset.f,sg2.dataset.v||null);renderConti();return}
+    const sz=t.closest('[data-sdsize]');if(sz){sdSizeLong(+sz.dataset.sdsize,+sz.dataset.l||0);return}
+    const sc=t.closest('[data-sdsetclr]');if(sc){const i=+sc.dataset.sdsetclr;CT_CUR=i;setSdEdit(i,sc.dataset.f,null);renderConti();return}
     const sr=t.closest('[data-sdsetreset]');if(sr){const i=+sr.dataset.sdsetreset;for(const f of SD_CUT_F)setSdEdit(i,f,null);CT_CUR=i;renderConti();toast(`${i+1}번 컷 SD 설정을 프리셋·공통 세팅 값으로 돌렸어요`);return}
     const tr=t.closest('[data-sdtipreset]');if(tr){const i=+tr.dataset.sdtipreset;setSdEdit(i,'sdcnw',null);setSdEdit(i,'sddn',null);CT_CUR=i;renderConti();toast(`${i+1}번 컷을 프리셋 값으로 돌렸어요`);return}
     if(t.closest('[data-sdcomreset]')){SDCOM={...SD_COM_DEF,api:SDCOM.api};saveSdCom();renderConti();toast('SD 공통 세팅을 기본값으로 돌렸어요');return}
@@ -525,18 +555,15 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
   el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkSketch(t.files);t.value='';return}
-    if(t.matches('[data-sdset]')){const i=+t.dataset.sdset,f=t.dataset.f,x=naiCuts()[i];if(!x)return;CT_CUR=i;let v=t.value.trim();
-      if(f==='sdad')setSdEdit(i,f,v||null);
-      else{const lo=+t.min,hi=+t.max,n=v===''?null:Math.min(hi,Math.max(lo,+v));const P=sdpBase(x),C=SDCOM,ad=sdAdAuto(x,P);
-        const def={sdcnw:P.cn?.[0],sdcns:P.cn?.[1],sdcne:P.cn?.[2],sddn:P.dn,sdhrdn:C.hrDn,sdaddn:ad.dn||P.adDn||0.4,sdsteps:C.steps,sdcfg:C.cfg,sdseed:-1}[f];
-        setSdEdit(i,f,n==null||!isFinite(n)||n===+def?null:(f==='sdsteps'||f==='sdseed'?Math.round(n):Math.round(n*100)/100))}
-      renderConti();return}
+    if(t.matches('[data-sdset],[data-sdrng]')){sdSetSave(+(t.dataset.sdset??t.dataset.sdrng),t.dataset.f,t.value,+t.min,+t.max);return}
     if(t.matches('[data-sdopt]')){const i=+t.dataset.sdopt,v=t.value,f=t.dataset.f;CT_CUR=i;setSdEdit(i,f,v==='__auto'||(/tone$/.test(f)&&!v)?null:v);if(/^nai/.test(f)&&dImg(i,'draft'))DW_ADJ.add(i);renderConti();return}
     if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&dImg(i,'draft')){DW_ADJ.add(i);renderConti()}}
     if(t.matches('[data-naistrc]')){const i=+t.dataset.naistrc;CT_CUR=i;setSdEdit(i,'naistr',+t.value);if(dImg(i,'draft'))DW_ADJ.add(i);renderConti();return}
     if(t.matches('[data-dwstr]')){NAI_STR=+t.value;try{localStorage.setItem('rough-nai-str',String(NAI_STR))}catch(_){}renderConti()}
     if(t.matches('[data-dwrefstr]')){NAI_REF_STR=+t.value;try{localStorage.setItem('rough-nai-refstr',String(NAI_REF_STR))}catch(_){}renderConti()}});
-  el.addEventListener('input',e=>{const t=e.target;if(t.matches('[data-naistrc]')){const b=t.parentElement.querySelector('b');if(b)b.textContent=(+t.value).toFixed(2);return}
+  el.addEventListener('input',e=>{const t=e.target;
+    if(t.matches('[data-sdrng]')){const r=t.closest('.tds-row'),n=r&&r.querySelector('.tds-num');if(n)n.value=t.value;t.style.setProperty('--v',((t.value-t.min)/(t.max-t.min)*100).toFixed(1)+'%');return}
+    if(t.matches('[data-naistrc]')){const b=t.parentElement.querySelector('b');if(b)b.textContent=(+t.value).toFixed(2);return}
     if(t.matches('[data-dwstr],[data-dwrefstr]')){const b=t.parentElement.querySelector('b');if(b)b.textContent=(+t.value).toFixed(2);return}
     if(t.matches('[data-sdbase]')){const n=t.dataset.sdbase,f=t.dataset.f;SDBASE[n]||={};SDBASE[n][f]=t.value;if(!SDBASE[n].pos&&!SDBASE[n].neg)delete SDBASE[n];saveSdBase();clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,700);return}
     if(t.matches('[data-sddq]')){DW_DQ=t.value;clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,350);return}
