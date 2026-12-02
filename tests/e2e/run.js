@@ -195,17 +195,19 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); sent.push(JSON.parse(r.postData())); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); });
   assert(await ev(() => { const r = document.getElementById('wreset'), d = document.getElementById('gDb'); return r && r.textContent.trim() === '전체 초기화' && r.nextElementSibling === d; }), '전체 초기화가 DB 왼쪽');
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
-    "export async function refineNai(k,pl){window._dcalls=(window._dcalls||0)+1;window._dpl=pl;return {cuts:pl.cuts.map(c=>({n:c.n,base:'AI draft base, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
+    "export async function refineNai(k,pl,o){window._dcalls=(window._dcalls||0)+1;window._dpl=pl;window._dsk=(o.sketches||[]).map(x=>x.n+':'+x.media+':'+(x.data.length>20));return {cuts:pl.cuts.map(c=>({n:c.n,base:'AI draft base, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
+    "export async function refineNaiCuts(k,pl,ns,o){window._dcalls=(window._dcalls||0)+1;window._donly=ns;window._dsk=(o.sketches||[]).map(x=>x.n+':'+x.media);return {cuts:ns.map(n=>({n,base:'AI sketch base, '+n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
   await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}\n@준 "누구?"', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; showView('layout'); });
   await p.click('#conti [data-cttab="draw"]'); await p.waitForSelector('#conti .dcard');
   assert(await ev(() => CT_TAB === 'draw' && localStorage.getItem('rough-ct-tab') === 'draw' && document.querySelectorAll('#conti .dcard').length === 2), '그림 작업 탭 · 기억');
-  assert(await ev(() => !!document.querySelector('#conti [data-dwdraft="0"]').disabled), '스케치 없으면 초안 버튼 꺼짐');
-  assert(await ev(() => { const c = document.querySelector('#conti .dcard[data-ct="0"]'); return c.querySelector('[data-dslot="0|sketch"]').classList.contains('dw-next') && !c.querySelector('[data-dslot="0|draft"]').classList.contains('dw-next'); }), '스케치 칸이 비어 있고 다음 단계로 표시');
+  assert(await ev(() => !document.querySelector('#conti [data-dwdraft="0"]') && !document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|sketch"]')), '스케치만 넣는 칸 · 초안 칸은 넣는 칸이 아님(자동으로 만듦)');
+  assert(await ev(() => { const c = document.querySelector('#conti .dcard[data-ct="0"]'); return c.querySelector('[data-dslot="0|sketch"]').classList.contains('dw-next') && !c.querySelector('.dw-slot:nth-child(2) .dw-drop').classList.contains('dw-next') && /스케치를 넣으면 자동으로/.test(c.querySelector('.dw-slot:nth-child(2)').textContent); }), '스케치 칸이 비어 있고 다음 단계로 표시 · 초안 칸은 자동 안내');
   await ev(() => { const sid = SCENES[SCUR].id; IMG.rough[roughId(sid, 1)] = { id: roughId(sid, 1), kind: 'rough', idx: 1, src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' }; renderConti(); });
   assert(await ev(() => !IMG.sketch[sketchId(SCENES[SCUR].id, 1)] && !!document.querySelector('#conti [data-dwrough="1"]')), '러프 그림이 있어도 스케치는 비어 있고 「러프 그림 쓰기」만');
   await ev(() => { delete IMG.rough[roughId(SCENES[SCUR].id, 1)]; renderConti(); });
   await ev(async () => { const c = document.createElement('canvas'); c.width = 60; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 60, 80); g.strokeRect(10, 10, 40, 60); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 's.png', { type: 'image/png' }), '0|sketch'); });
-  assert(await ev(() => !!IMG.sketch[sketchId(SCENES[SCUR].id, 0)] && !document.querySelector('#conti [data-dwdraft="0"]').disabled && document.querySelector('#conti [data-dslot="0|draft"]').classList.contains('dw-next') && document.querySelector('#conti [data-dwdraft="0"]').classList.contains('dw-go')), '스케치 들어감 → 초안 칸이 다음 단계 · 초안 버튼 켜짐');
+  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)], null, { timeout: 8000 }); await p.waitForTimeout(200);
+  assert(await ev(() => !!IMG.sketch[sketchId(SCENES[SCUR].id, 0)] && document.querySelector('#conti .dcard[data-ct="0"] .dw-fin').classList.contains('dw-next') && /다시 만들기/.test(document.querySelector('#conti [data-dwdraft="0"]').textContent)), '스케치를 넣으면 초안이 자동으로 → 다음 단계는 SD 마감');
   // 캐릭터 SD 기본 프롬프트: 서 있는 기본 → 앉은 컷으로 바꿔 끼움
   await p.fill('#conti [data-sdbase="준"][data-f="pos"]', '<lora:x:0.6> 1girl, solo, brown hair, tall, long legs, standing, relaxed posture, looking at viewer, light smile, white background, simple background,\nBREAK\nmaid, black dress, barefoot, visible ankles');
   await p.fill('#conti [data-sdbase="준"][data-f="neg"]', 'lowres, cropped, (head out of frame:1.3), sitting');
@@ -225,16 +227,17 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   const inp = await ev(() => sdInfo(naiCuts()[0], SDP_BY.faceinp));
   assert(/Size: 768x768, Denoising strength: 0\.5, Mask blur: 12, Inpaint area: Only masked, Masked area padding: 96, Masked content: original/.test(inp), '④ 얼굴 인페인트 값');
   await p.click('#conti [data-dwsdp="0"][data-v=""]').catch(() => {}); await ev(() => { setSdp(0, ''); renderConti(); });
-  await p.click('#conti [data-dwdraft="0"]');
-  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)], null, { timeout: 8000 });
   const q = sent[0];
-  const inf = await ev(() => ({ calls: window._dcalls, gens: window._dpl.cuts.map(c => c.gen), st: drawAiState().why, sd1: sdBuild(naiCuts()[1]).pos }));
-  assert(inf.calls === 1 && inf.gens.every(g => g === 'nai') && inf.st === 'ok' && /AI draft base, 2/.test(inf.sd1), 'NovelAI 초안 전에 Claude 추론 한 번(모든 컷 NovelAI 방식) → SD는 그 결과를 가공만 ' + JSON.stringify(inf).slice(0, 200));
+  const inf = await ev(() => ({ calls: window._dcalls, gens: window._dpl.cuts.map(c => c.gen), st: drawAiState().why, sd1: sdBuild(naiCuts()[1]).pos, sk: window._dsk }));
+  assert(inf.calls === 1 && inf.gens.every(g => g === 'nai') && inf.st === 'ok' && /AI draft base, 2/.test(inf.sd1) && JSON.stringify(inf.sk) === '["1:image/jpeg:true"]', 'NovelAI 초안 전에 Claude 추론 한 번(모든 컷 NovelAI 방식) → SD는 그 결과를 가공만 ' + JSON.stringify(inf).slice(0, 200));
   assert(/AI draft base, 1/.test(q.input), 'NovelAI 초안 프롬프트 = Claude 추론 결과');
   assert(q.action === 'img2img' && q.parameters.image.length > 50 && Math.abs(q.parameters.strength - 0.7) < 1e-9 && q.parameters.width % 64 === 0 && !/negative space/.test(q.input), 'NovelAI 초안 = 스케치 img2img(세기 0.7, 말풍선 자리 없음)');
   await ev(async () => { await drawAttach(new File([await (await fetch(IMG.sketch[sketchId(SCENES[SCUR].id, 0)].src)).blob()], 's2.png', { type: 'image/png' }), '1|sketch'); });
-  await p.click('#conti [data-dwdraft="1"]'); await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 1)], null, { timeout: 8000 });
-  assert(await ev(() => window._dcalls === 1), '두 번째 초안은 추론 없이(이미 추론한 결과를 씀)');
+  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 1)], null, { timeout: 8000 });
+  const two = await ev(() => ({ calls: window._dcalls, only: window._donly, sk: window._dsk, st: drawAiState().why }));
+  assert(two.calls === 2 && JSON.stringify(two.only) === '[2]' && JSON.stringify(two.sk) === '["2:image/jpeg"]' && two.st === 'ok' && /AI sketch base, 2/.test(sent[sent.length - 1].input), '새 스케치 컷만 Claude가 스케치를 읽어 다시 뽑음 ' + JSON.stringify(two));
+  await p.waitForTimeout(300); await p.click('#conti [data-dwdraft="0"]'); await p.waitForTimeout(600);
+  assert(await ev(() => window._dcalls === 2), '다시 만들기는 추론 없이(스케치가 그대로면)');
   await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
   await p.click('#conti [data-cttab="prompt"]'); await p.waitForTimeout(300);
   assert(await ev(() => CT_TAB === 'prompt' && !!document.querySelector('#conti .ccard:not(.dcard)')), '프롬프트 탭으로 돌아옴');
