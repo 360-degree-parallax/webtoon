@@ -3608,7 +3608,7 @@ function sdSetHtml(x,P,ad){const i=x.i,B=sdpBase(x),C=sdComOf(x),e=f=>sdEdit(i,f
   // 크기 — 비율 미리보기 · 너비·높이(64 배수) · 긴 쪽 빠른 선택 · Hires 후 크기
   const mx=Math.max(w,h),bw=Math.round(w/mx*84),bh=Math.round(h/mx*84),hr=P.hires?[Math.round(w*C.hrScale/8)*8,Math.round(h*C.hrScale/8)*8]:null,L=Math.max(w,h);
   const chip=l=>`<button type="button" class="tds-chip" data-sdsize="${i}" data-l="${l}" aria-pressed="${!chg('sdw')&&!chg('sdh')?false:L===l}">긴 쪽 ${l}</button>`;
-  S.push(sec('크기',`${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` · ${P.way}`:''}`,`<div class="tds-size${chg('sdw')?' on':''}"><div class="tds-frame" aria-hidden="true"><i style="width:${bw}px;height:${bh}px"><span>${w}×${h}</span></i></div><div class="tds-sizef"><div class="tds-wh"><label><small>너비</small>${num('sdw',w,aw,64,256,2048,'너비')}</label><span>×</span><label><small>높이</small>${num('sdh',h,ah,64,256,2048,'높이')}</label></div><div class="tds-chips"><button type="button" class="tds-chip" data-sdsize="${i}" data-l="" aria-pressed="${!chg('sdw')}">자동 ${aw}×${ah}</button>${[1024,1216,1408].map(chip).join('')}</div><small class="tds-help">${hr?`Hires 후 ${hr[0]}×${hr[1]} · `:''}64 배수로 맞춰요 · 클수록 오래 걸려요</small></div></div>`));
+  S.push(sec('크기',`${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` · ${P.way}`:''}`,`<div class="tds-size${chg('sdw')?' on':''}"><div class="tds-frame" aria-hidden="true"><i style="width:${bw}px;height:${bh}px"><span>${w}×${h}</span></i></div><div class="tds-sizef"><div class="tds-wh"><label><small>너비</small>${num('sdw',w,aw,8,256,3000,'너비')}</label><span>×</span><label><small>높이</small>${num('sdh',h,ah,8,256,3000,'높이')}</label></div><div class="tds-chips"><button type="button" class="tds-chip" data-sdsize="${i}" data-l="" aria-pressed="${!chg('sdw')}">자동 ${aw}×${ah}</button>${[1024,1408,2048,3000].map(chip).join('')}</div><small class="tds-help">${hr?`Hires 후 ${hr[0]}×${hr[1]} · `:''}긴 쪽 3000까지 · 8 배수로 맞춰요 · 클수록 오래 걸리고, 2048을 넘으면 WebUI 메모리가 모자랄 수 있어요</small></div></div>`));
   // ControlNet — Weight 슬라이더 · 시작~끝 구간을 스텝 막대에 그려 줌
   if(P.cn){const[cw,cs,ce]=P.cn;
     S.push(sec('ControlNet',`${esc(SDCOM.cnMod)} · 초안 선을 얼마나 따를지`,row('sdcnw','Weight',cw,B.cn[0],0.05,0,1.5,'자유롭게','초안 그대로','높이면 초벌 구도를 더 따르고, 낮추면 SD가 더 자유롭게 그려요')+
@@ -3626,14 +3626,14 @@ function sdSetHtml(x,P,ad){const i=x.i,B=sdpBase(x),C=sdComOf(x),e=f=>sdEdit(i,f
   return `<div class="dw-sets tds" role="group" aria-label="${i+1}번 컷 SD 상세 설정"><div class="dw-setsh"><b>상세 설정</b><small>이 컷만 바뀌어요 · 「SD로 생성」·「설정 통째로 복사」에 그대로 들어가요</small>${any?`<button type="button" class="tds-txtbtn" data-sdsetreset="${i}">모두 처음으로</button>`:''}</div>${S.join('')}</div>`}
 // 상세 설정 값 저장(숫자 칸·슬라이더 공통) — 기본값과 같거나 비우면 지움 · 크기는 너비·높이를 함께
 function sdSetSave(i,f,raw,lo,hi){const x=naiCuts()[i];if(!x)return;CT_CUR=i;const v=String(raw).trim();
-  if(f==='sdw'||f==='sdh'){const P=sdpOf(x),[aw,ah]=sdSizeAuto(x,P),[cw,ch]=sdSize(x,P);let n=v===''?null:Math.round(Math.min(2048,Math.max(256,+v))/64)*64;
+  if(f==='sdw'||f==='sdh'){const P=sdpOf(x),[aw,ah]=sdSizeAuto(x,P),[cw,ch]=sdSize(x,P);let n=v===''?null:Math.round(Math.min(3000,Math.max(256,+v))/8)*8;
     let W=f==='sdw'?(n??aw):cw,H=f==='sdh'?(n??ah):ch;if(W===aw&&H===ah){setSdEdit(i,'sdw',null);setSdEdit(i,'sdh',null)}else{setSdEdit(i,'sdw',W);setSdEdit(i,'sdh',H)}renderConti();return}
   const n=v===''?null:Math.min(hi,Math.max(lo,+v)),P=sdpBase(x),C=SDCOM,ad=sdAdAuto(x,P);
   const def={sdcnw:P.cn?.[0],sdcns:P.cn?.[1],sdcne:P.cn?.[2],sddn:P.dn,sdhrdn:C.hrDn,sdaddn:ad.dn||P.adDn||0.4,sdsteps:C.steps,sdcfg:C.cfg,sdseed:-1}[f];
   setSdEdit(i,f,n==null||!isFinite(n)||n===+def?null:(f==='sdsteps'||f==='sdseed'?Math.round(n):Math.round(n*100)/100));renderConti()}
 // 긴 쪽 빠른 선택: 자동 크기 비율 그대로 긴 쪽을 l로(64 배수) · l이 없으면 자동
 function sdSizeLong(i,l){const x=naiCuts()[i];if(!x)return;const[aw,ah]=sdSizeAuto(x,sdpOf(x));CT_CUR=i;
-  if(!l){setSdEdit(i,'sdw',null);setSdEdit(i,'sdh',null)}else{const k=l/Math.max(aw,ah),r=v=>Math.max(256,Math.round(v*k/64)*64);setSdEdit(i,'sdw',r(aw));setSdEdit(i,'sdh',r(ah))}renderConti()}
+  if(!l){setSdEdit(i,'sdw',null);setSdEdit(i,'sdh',null)}else{const k=l/Math.max(aw,ah),r=v=>Math.min(3000,Math.max(256,Math.round(v*k/8)*8));setSdEdit(i,'sdw',r(aw));setSdEdit(i,'sdh',r(ah))}renderConti()}
 // ---------- 진행바 — SD는 WebUI 진행률(/progress)·남은 시간, NovelAI는 진행률을 주지 않아 움직이는 막대 · 「모든 컷」은 k/n컷 ----------
 var SD_PROG=new Map(),RUN_ALL={sd:null,nai:null};
 const sdEta=s=>s>=60?`약 ${Math.floor(s/60)}분 ${Math.round(s%60)}초 남음`:s>=1?`약 ${Math.round(s)}초 남음`:'';
