@@ -121,7 +121,7 @@ function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who|
       const hasProp=/\{소품\}/.test(B.pos),comp=uniqTags([...compTags,...actW,...looking,...frame,...T.ang,...(hasProp?[]:T.props)]).join(', ');
       const full=T.frame.includes('full body')||/full body/.test(C?.pos||''),cow=T.frame.includes('cowboy shot')||/cowboy shot/.test(C?.pos||'');
       const wear=K?.costume?(full?K.costume.full:cow?`${K.costume.upper}, ${K.costume.waist}`:K.costume.upper):'';
-      pos=B.pos.replace(/\{자세\}|\{구도\}/g,comp).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')).replace(/\{의상\}/g,wear).replace(/\{소품\}/g,uniqTags(T.props).join(', ')).replace(/\{배경\}/g,(T.place.length?T.place:['white background']).join(', '));
+      pos=B.pos.replace(/\{자세\}|\{구도\}/g,comp).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')).replace(/\{의상\}/g,wear).replace(/\{소품\}/g,uniqTags(T.props).join(', ')).replace(/\{배경\}/g,T.bg.join(', '));  // 장소가 없으면 white background, simple background
       pos=pos.split('\n').filter(l=>!/^\s*,\s*$/.test(l)).join('\n');  // 빈 자리 줄(소품 없음 등)은 뺌
       const seen=new Set(),dd=t=>{const n=sdName(t);if((many&&n==='solo')||(sitting&&/^(tall|long legs)$/.test(n))||seen.has(n))return null;seen.add(n);return t};  // 블록끼리 겹친 태그는 앞의 것만
       pos=pos.split('\n').map(l=>{if(!l.trim())return '';const r=sdMapTags(l,dd).trim();return r?(/,\s*$/.test(l)?`${r},`:r):null}).filter(l=>l!=null).join('\n').replace(/\n{3,}/g,'\n\n').trim();  // 줄(영역)·빈 줄 그대로

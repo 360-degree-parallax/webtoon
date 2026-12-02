@@ -1705,3 +1705,11 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 원인: 작가 WebUI는 Forge. Hires fix를 켠 txt2img(① 얼굴 클로즈업 · ② 단순 상반신 · 큰 크기)를 API로 보낼 때 `hr_additional_modules`가 비어 있으면 Forge가 `'Use same choices' in None`에서 멈춤
 - Hires를 켤 때 `hr_checkpoint_name: Use same checkpoint` · `hr_additional_modules: [Use same choices]` · `hr_sampler_name`·`hr_scheduler`(첫 패스와 같은 이름)를 함께 보냄(A1111은 모르는 칸을 무시)
 - 작가 WebUI에서 256px·2스텝으로 확인: 빼면 500(NoneType), `Use same sampler`는 500(bad sampler name), 지금 값은 200
+## 185. 은휘 기본 프롬 정리본으로 다시 고정(2026-12-02) 요청: 작가가 다시 공유한 은휘 기본 프롬(배치 순서 · 포지티브 · 허리까지 의상 · 공통 네거티브) 기반으로 기본 프롬 가공
+
+- 포지티브 순서: LoRA → 인물 → (빈 줄) {구도} → (빈 줄) 머리 · 눈 · 체형 → (빈 줄) {표정} → (빈 줄) {의상} → (빈 줄) {소품}(있을 때만) → (빈 줄) {배경} · 조명 → (빈 줄) 그림체 3줄 · 품질. 줄 나눔도 정리본 그대로
+- 고정 글은 정리본 그대로: 체형 `pale skin, lean muscular, collarbone, (abs:0.8)` · 조명 `soft lighting, (soft shadows:1.1), (defined shading:1.1)` · 그림체 `(thin lineart:1.1), (colored lineart:1.1)`(§183의 white eyebrows · even lighting · clean lineart는 뺌)
+- 의상: 상반신 `(male hanbok:1.2), (lavender hanbok:1.2), (open robe:1.3), (wide open front:1.2), loose clothes,` / `(pure white collar:1.3), wide sleeves, white sleeve lining` · 허리까지 보이면 뒤에 `white pants,` / `BREAK yellow cloth sash, (flat cloth belt:1.2), (simple knot at side:1.2), sash ends hanging down` · 전신은 기존 전신 블록
+- {배경}: 장소가 없으면 `white background, simple background`
+- 네거티브: 정리본 그대로(의상 → 표정·구도 → 눈·화장 → 얼굴·체형 → 장신구 → 배경 → 조명 → 그림체 → 품질). (yellow collar:1.4), yellow trim도 정리본대로 넣음(예전 「공통 네거티브에서 제외」 메모와 다름 — 작가 최신 정리본을 따름). 구도·표정 블록의 상황별 줄만 맨 앞에 더함
+- `face`·`back`(NovelAI 초안 외형 · 정물 그림체에 씀)도 정리본 값으로

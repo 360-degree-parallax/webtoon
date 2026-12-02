@@ -82,28 +82,33 @@ window.SD_DB = {
       hires: { up: 'R-ESRGAN 4x+ Anime6B', scale: 1.2, dn: 0.3, alt: '외곽선이 진하고 애니메이션 느낌이 강하면 Lanczos / 디노이즈 0.35' },
       adetailer: 'face_yolov8n.pt / 0.35~0.45 / confidence 0.6 / top k 1',
       rules: ['얼굴 관련 가중치는 1.2 이하', '문제 하나에 하나만 조절', '안 되면 그 부분만 인페인트', '얼굴 태그를 1.3 이상으로 여러 개 동시에 넣으면 얼굴 균형이 깨짐 — 태그를 더하기보다 기본형으로 돌아오기'],
-      // 영역별 고정 포지티브(§183) — 순서 그대로 조합. {자리}만 컷마다 바뀜, null은 빈 줄(영역 구분)
+      // 영역별 고정 포지티브(§183 · §185 작가 기본 프롬 정리본) — 앞 → 구도 → 머리·눈·체형 → 표정 → 의상 → 소품 → 배경·조명 → 그림체. {자리}만 컷마다, null은 빈 줄
       sections: [
         ['LoRA', '<lora:checkpoint-e22_s286:0.6> <lora:checkpoint-e32_s352:0.2>'],
         ['인물', '1boy, male focus, solo, handsome, (mature male:1.1)'],
         null,
         ['구도', '{구도}'],
-        ['표정', '{표정}'],
-        ['소품', '{소품}'],
         null,
-        ['외형', '(short hair:1.2), white hair, (messy hair:1.1), curtained hair, (yellow eyes:1.2), (slit pupils:0.6), thin eyelashes, natural eyes, pale skin, white eyebrows'],
-        ['체형', 'lean muscular, collarbone'],
+        ['머리', '(short hair:1.2), white hair, (messy hair:1.1), curtained hair'],
+        ['눈', '(yellow eyes:1.2), (slit pupils:0.6), thin eyelashes, natural eyes'],
+        ['체형', 'pale skin, lean muscular, collarbone, (abs:0.8)'],
+        null,
+        ['표정', '{표정}'],
+        null,
         ['의상', '{의상}'],
         null,
-        ['배경', '{배경}'],
+        ['소품', '{소품}'],
         null,
-        ['조명', 'soft lighting, even lighting, (evenly lit face:1.2)'],
-        ['화풍', 'soft color, soft lining, detailed hair depiction, (Emphasize a blend of anime aesthetics with painterly digital rendering techniques:0.3), smooth shading, soft shading, clean lineart, (vibrant colors:0.3)'],
+        ['배경', '{배경}'],
+        ['조명', 'soft lighting, (soft shadows:1.1), (defined shading:1.1)'],
+        null,
+        ['그림체', 'soft color, soft lining, detailed hair depiction'],
+        ['그림체', '(Emphasize a blend of anime aesthetics with painterly digital rendering techniques:0.3)'],
+        ['그림체', 'smooth shading, soft shading, (thin lineart:1.1), (colored lineart:1.1), (vibrant colors:0.3)'],
         ['품질', 'masterpiece, best quality, amazing quality, very aesthetic, newest'],
-      ],
-      front: '<lora:checkpoint-e22_s286:0.6> <lora:checkpoint-e32_s352:0.2> 1boy, male focus, solo, handsome, (mature male:1.1)',
-      back: 'white background, soft lighting, even lighting, (evenly lit face:1.2), soft color, soft lining, detailed hair depiction, (Emphasize a blend of anime aesthetics with painterly digital rendering techniques:0.3), smooth shading, soft shading, clean lineart, (vibrant colors:0.3), masterpiece, best quality, amazing quality, very aesthetic, newest',
-      face: '(short hair:1.2), white hair, (messy hair:1.1), curtained hair, (yellow eyes:1.2), (slit pupils:0.6), thin eyelashes, natural eyes, pale skin, white eyebrows, lean muscular, collarbone',
+      ],      front: '<lora:checkpoint-e22_s286:0.6> <lora:checkpoint-e32_s352:0.2> 1boy, male focus, solo, handsome, (mature male:1.1)',
+      back: 'white background, simple background, soft lighting, (soft shadows:1.1), (defined shading:1.1), soft color, soft lining, detailed hair depiction, (Emphasize a blend of anime aesthetics with painterly digital rendering techniques:0.3), smooth shading, soft shading, (thin lineart:1.1), (colored lineart:1.1), (vibrant colors:0.3), masterpiece, best quality, amazing quality, very aesthetic, newest',
+      face: '(short hair:1.2), white hair, (messy hair:1.1), curtained hair, (yellow eyes:1.2), (slit pupils:0.6), thin eyelashes, natural eyes, pale skin, lean muscular, collarbone, (abs:0.8)',
       faceNote: '눈 태그는 눈색 기준컷(txt2img, seed 103587731)에서 확인한 값으로 고정. golden, amber 등을 섞으면 노랑, 주황, 빨강으로 흔들림',
       faceParts: [
         ['머리', '(short hair:1.2), white hair, (messy hair:1.1), curtained hair', '덮머가 나오면 messy hair를 0.8~1.0으로'],
@@ -143,8 +148,8 @@ window.SD_DB = {
       ],
       // 의상 블록 — 기본: 라벤더 두루마기(앞이 열린 로브) + 흰 깃 + 머스터드 허리띠 + 흰 바지. 어깨 자수·복주머니·귀걸이는 후보정 합성이라 민무늬로
       costume: {
-        upper: '(male hanbok:1.2), (lavender hanbok:1.2), (open robe:1.2), bare chest, loose clothes, white hanbok collar',
-        waist: 'yellow sash, white pants',
+        upper: '(male hanbok:1.2), (lavender hanbok:1.2), (open robe:1.3), (wide open front:1.2), loose clothes,\n(pure white collar:1.3), wide sleeves, white sleeve lining',
+        waist: 'white pants,\nBREAK yellow cloth sash, (flat cloth belt:1.2), (simple knot at side:1.2), sash ends hanging down',
         full: 'BREAK\n(male hanbok:1.1), (lavender robe:1.5), (opaque fabric:1.2), thick cotton fabric, matte fabric, (pastel purple robe:1.1), (open front robe:1.3), bare chest,\n(long white collar bands hanging straight down:1.2), vertical white lapels,\nwide sleeves, white sleeve lining,\n(calf-length robe:1.2), soft hem, natural fabric drape,\n(white baggy pants:1.1), pants gathered at ankles, (all white pants:1.1), visible ankles, barefoot,\nBREAK\nmustard yellow cloth sash, (flat cloth belt:1.2), (simple knot at side:1.2), sash ends hanging down',
       },
       costumeParts: [
@@ -163,8 +168,8 @@ window.SD_DB = {
         ['소매가 셔츠처럼 나올 때', '', '(shirt cuff:1.4), (dress shirt:1.3), (button:1.3), cufflinks, (tight sleeve:1.3), fitted sleeve, (suit:1.2), jacket, rolled up sleeves', ''],
       ],
 
-      // 인물 네거티브(작가 고정 · §183) — 구도·표정 블록의 상황별 줄만 맨 앞에 더함
-      neg: '(long face:1.2), (long chin:1.2), shadow over eyes, (long neck:1.1),\n(text:1.4), (speech bubble:1.4), letters,\n(white eyelashes:1.3), colored eyelashes, pale eyelashes, (eyeliner:1.2), (smoky eyes:1.2), makeup, lipstick, (glossy lips:1.2),\n(fang:1.3), (evil smile:1.2), (lower teeth:1.2), expressionless,\n(constricted pupils:1.2), green eyes, multicolored eyes, heterochromia,\n(shadow on face:1.3), (dramatic lighting:1.2), harsh shadows, high contrast, chiaroscuro, rim light, backlighting,\nfacial mark, mole, tears, blush,\nskinny, gaunt, (large pectorals:1.2), bara, shiny skin, (sweat:1.2),\npainting, sketch, crayon, graphite, (realistic:1.2), photorealistic, photo, 3d,\ntraditional media, brush strokes, rough lines, messy lines, canvas texture, impasto, rough,\nbaby face, child, teenager, nsfw, deformed, mutated, ugly, disfigured, lowres, bad anatomy, very displeasing, (worst quality, bad quality:1.2), jpeg artifacts, signature, watermark, username, bad ai-generated,\npink hair, grey hair, brown hair, dark skin, tan,\n(earrings:1.3), jewelry, necklace, choker, hair ornament, headwear,\n(kimono:1.3), japanese clothes, crossed collar, (embroidery:1.3), (pattern:1.3), gold trim,\n(lavender (flower):1.4), flower, petals, (particles:1.3), sparkle,\ncontrail, streaks, speed lines, motion lines, (lineart on background:1.2)',
+      // 인물 네거티브(작가 고정 · §185 정리본) — 의상 → 표정·구도 → 눈·화장 → 얼굴·체형 → 장신구 → 배경 → 조명 → 그림체 → 품질. 구도·표정 블록의 상황별 줄만 맨 앞에 더함
+      neg: '(closed robe:1.3), covered chest, (kimono:1.3), japanese clothes, crossed collar, leather belt, corset, obi,\n(yellow collar:1.4), yellow trim, (bow:1.4), (ribbon:1.3), sash bow,\n\n(evil smile:1.2), (fang:1.3), (lower teeth:1.2), expressionless,\n\n(white eyelashes:1.3), colored eyelashes, pale eyelashes, (eyeliner:1.2), (smoky eyes:1.2), makeup, lipstick, (glossy lips:1.2),\n(constricted pupils:1.2), green eyes, multicolored eyes, heterochromia,\n\n(beard:1.4), (facial hair:1.4), stubble, facial mark, mole, tears, blush,\nskinny, (long neck:1.1), gaunt, (large pectorals:1.2), bara, shiny skin, (sweat:1.2),\nbaby face, child, teenager, pink hair, grey hair, brown hair, dark skin, tan,\n\n(earrings:1.3), jewelry, necklace, choker, bracelet, hair ornament, headwear,\n\n(lavender (flower):1.4), flower, petals, (particles:1.3), sparkle,\nblack background, dark background, gradient background, (circle:1.2), halo, scenery,\n\n(shadow on face:1.1), (dramatic lighting:1.2), harsh shadows, chiaroscuro, rim light, backlighting,\n(overexposed:1.3), (washed out:1.3), (low contrast:1.2), blown highlights,\n\n(thick outlines:1.3), (black outlines:1.3), (cel shading:1.2),\npainting, sketch, crayon, graphite, (realistic:1.2), photorealistic, photo, 3d, traditional media,\nwatercolor (medium), brush strokes, rough lines, messy lines, canvas texture, impasto, oil painting (medium), acrylic paint (medium), rough,\n\n(text:1.4), (speech bubble:1.4), letters, signature, watermark, username,\nnsfw, deformed, mutated, ugly, disfigured, lowres, bad anatomy, (bad hands:1.3), extra digit, fewer digits, fused fingers,\nvery displeasing, (worst quality, bad quality:1.2), jpeg artifacts, bad ai-generated',
       adPos: '1boy, handsome, mature male, face, {구도}, white hair, (yellow eyes:1.2), (slit pupils:0.6), {표정}, soft color, soft lining, (thin lineart:1.1), masterpiece, best quality',
       adNeg: '(eyeliner:1.2), (smoky eyes:1.2), makeup, (glossy lips:1.2), (white eyelashes:1.3), (fang:1.3), (evil smile:1.2), expressionless, (constricted pupils:1.2), green eyes, multicolored eyes, heterochromia, (shadow on face:1.1), (branch:1.4), (flower:1.4), facial mark, mole, realistic, lowres',
       inpaint: { eye: 'face, (yellow eyes:1.2), (slit pupils:0.6), thin eyelashes, natural eyes', mouth: 'face, open mouth, (smile:1.2), (upper teeth:0.5)', neck: 'neck, collarbone, pale skin, smooth skin' },
