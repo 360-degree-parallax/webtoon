@@ -1750,3 +1750,6 @@ body.rimp-on .toast{z-index:2147483600}
 
 /* §193 한글 → 단보루 태그 */
 .ko-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;padding:6px 8px;border:1px dashed var(--line,#ccc);border-radius:8px;font-size:12px}.ko-box .ko-lab{font-weight:600;color:var(--tg5)}.ko-box .ko-in{flex:1 1 180px;min-width:140px;font:inherit;padding:4px 8px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}.ko-box .ko-to{font:inherit;padding:3px 6px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}.ko-box .ko-pv{flex-basis:100%;color:var(--tg5);font-family:ui-monospace,Consolas,monospace;word-break:break-word}.ko-box .ko-pv:empty{display:none}.ko-end{margin:2px 0 6px;font-size:12px;color:var(--tg5);word-break:break-word}.ko-end code{font-size:11px}
+
+/* §198 인페인트 ADetailer */
+#conti .inp-adc{display:flex;flex-wrap:wrap;gap:6px 14px}#conti .inp-adc small{color:var(--tg5);font-weight:400}#conti .inp-adn{display:flex;align-items:center;gap:8px;margin-top:6px}#conti .inp-adn input{flex:1}#conti .inp-note{margin:6px 0 0;font-size:12px;color:var(--tg5)}

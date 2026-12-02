@@ -4006,6 +4006,14 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
 //       마스크 밖은 원본 픽셀을 그대로 둠(가장자리는 마스크 흐림만큼 섞음)
 var INP={i:-1,src:null,img:null,w:0,h:0,mask:null,strokes:[],redo:[],tool:'brush',size:40,show:true,
   prompt:null,neg:null,dn:0.45,blur:8,pad:48,res:[],pick:-1,busy:false,tid:'',prog:'',prev:null,cmp:false,t0:0};
+// §198 인페인트에도 ADetailer(1st 얼굴 · 2nd 손) — 기본 끔 · 고른 값은 이 브라우저에 기억. 결과는 칠한 곳만 합성하니 ADetailer도 칠한 곳 안에서만 남음
+INP.ad={face:false,hand:false,dn:0.35};try{Object.assign(INP.ad,JSON.parse(localStorage.getItem('rough-inp-ad')||'{}'))}catch(_){}
+const inpAdSave=()=>{try{localStorage.setItem('rough-inp-ad',JSON.stringify(INP.ad))}catch(_){}};
+// WebUI ADetailer args: [켬, img2img 건너뛰기 안 함, 1st…, 2nd…]
+function inpAdArgs(x){const A=INP.ad,C=SDCOM,sl=[];if(!A.face&&!A.hand)return null;
+  if(A.face&&C.adModel){let f=null;try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||'',ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
+  if(A.hand&&C.adModel2){const h=sdAdHand();sl.push({ad_model:C.adModel2,ad_prompt:h.pos,ad_negative_prompt:h.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
+  return sl.length?{args:[true,false,...sl]}:null}
 const INP_DN=[[0.3,'낮음','모양은 그대로 · 색·선만'],[0.45,'중간','보통'],[0.6,'높음','모양까지 바꿈']];
 // 이 컷의 원본 그림: ③ SD 마감(콘티 컷 그림)
 const inpSrcOf=i=>{const f=dImg(i,'final');return f?{rec:f,kind:'final'}:null};
@@ -4045,6 +4053,10 @@ function inpView(L){const C=inpCuts();
         <div class="inp-sec"><header><b>디노이즈</b><small>${INP.dn}</small></header><div class="inp-seg inp-dn" role="radiogroup" aria-label="디노이즈">${dnb}</div>
           <input type="range" min="0.1" max="0.9" step="0.05" value="${INP.dn}" data-inprng="dn" aria-label="디노이즈">
           <div class="inp-two"><label><small>마스크 흐림</small><input type="number" min="0" max="64" value="${INP.blur}" data-inpnum="blur"></label><label><small>둘레 여유(px)</small><input type="number" min="0" max="256" value="${INP.pad}" data-inpnum="pad"></label></div></div>
+        <div class="inp-sec inp-ad"><header><b>ADetailer</b><small>${INP.ad.face||INP.ad.hand?`켬 · ${INP.ad.dn}`:'끔'}</small></header>
+          <div class="inp-adc"><label class="inp-chk" title="${esc(SDCOM.adModel||'')} · 컷 얼굴 프롬프트로"><input type="checkbox" data-inpad="face"${INP.ad.face?' checked':''}${SDCOM.adModel?'':' disabled'}> 1st 얼굴 <small>${esc(SDCOM.adModel||'모델 없음')}</small></label><label class="inp-chk" title="${esc(SDCOM.adModel2||'')} · 손 프롬프트로"><input type="checkbox" data-inpad="hand"${INP.ad.hand?' checked':''}${SDCOM.adModel2?'':' disabled'}> 2nd 손 <small>${esc(SDCOM.adModel2||'모델 없음')}</small></label></div>
+          <label class="inp-adn"><small>세기</small><input type="range" min="0.1" max="0.7" step="0.05" value="${INP.ad.dn}" data-inpadn aria-label="ADetailer 디노이즈"${INP.ad.face||INP.ad.hand?'':' disabled'}><b>${INP.ad.dn}</b></label>
+          <p class="inp-note">인페인트한 뒤 얼굴·손을 한 번 더 다듬어요 · 칠한 곳 안의 얼굴·손만 바뀌어요(밖은 원본 그대로)</p></div>
         <div class="inp-go">${INP.busy?`<button type="button" class="tpill busy" disabled><i class="spin" aria-hidden="true"></i>${esc(INP.prog||'보내는 중')}</button><button type="button" class="link" data-inpstop>멈추기</button>`:`<button type="button" class="tpill done" data-inpgo${con&&has&&INP.img?'':' disabled'} title="${!con?'SD WebUI 연결 확인이 필요해요':!has?'먼저 고칠 곳을 칠해 주세요':'마스크 부분만 다시 그려요'}">인페인트${INP.res.length?' 한 번 더':''}</button>`}</div>
         ${res}
         ${INP.res.length?`<div class="inp-apply"><b>내보내기</b><div class="inp-exp"><button type="button" class="tpill dw-go" data-inpapply${INP.pick<0||INP.busy?' disabled':''} title="고른 결과를 컷 그림(③ SD 마감 · 편집 화면이 쓰는 그림)으로 · 원본 크기 그대로">컷으로 내보내기 <small>${INP.w}×${INP.h}</small></button><label class="inp-to"><span>→</span><select data-inpto aria-label="내보낼 컷">${naiCuts().map(q=>`<option value="${q.i}"${q.i===(INP.to??i)?' selected':''}>${q.i+1}번 컷${q.i===i?' (이 컷)':dImg(q.i,'final')?' · 그림 바꿈':' · 빈 칸'}</option>`).join('')}</select></label></div><div class="inp-exp2"><button type="button" class="link" data-inpdl${INP.pick<0?' disabled':''} title="고른 결과를 PNG 파일로(원본 크기)">파일로 받기</button>${R?`<button type="button" class="link" data-inpbase title="이 결과 위에 이어서 칠하고 다시 인페인트">이 결과로 이어서</button>`:''}</div></div>`:''}
@@ -4082,6 +4094,7 @@ async function inpGo(){if(INP.busy||!INP.img)return;const{c,box}=inpMaskBW();if(
   const pl={prompt:INP.prompt||'',negative_prompt:INP.neg||'',steps:+C.steps,sampler_name:C.sampler,scheduler:C.sched,cfg_scale:+C.cfg,seed:-1,batch_size:1,n_iter:1,width:w,height:h,
     init_images:[cv.toDataURL('image/png').split(',')[1]],mask:c.toDataURL('image/png').split(',')[1],denoising_strength:+INP.dn,mask_blur:+INP.blur,inpainting_fill:1,inpaint_full_res:true,inpaint_full_res_padding:+INP.pad,
     inpainting_mask_invert:0,resize_mode:0,send_images:true,save_images:false,force_task_id:tid,alwayson_scripts:{}};
+  {const ad=inpAdArgs(x);if(ad)pl.alwayson_scripts.ADetailer=ad}  // §198
   INP.busy=true;INP.tid=tid;INP.prog='보내는 중';INP.t0=Date.now();renderConti();const poll=setInterval(inpPoll,1000);
   try{const r=await sdApi('/sdapi/v1/img2img',pl);const b=(r.images||[])[0];if(!b)throw new Error('WebUI가 그림을 돌려주지 않았어요');
     const im=await inpLoadImg('data:image/png;base64,'+b),out=await inpCompose(base,im);INP.res.push({...out,dn:INP.dn});INP.pick=INP.res.length-1;INP.lastMask=INP.strokes.slice();INP.strokes=[];INP.redo=[];inpRedrawMask();toast(`인페인트 결과 ${INP.res.length} · ${INP.w}×${INP.h} 그대로 · 칠한 곳만 바뀌었어요 · 마스크는 풀었어요(「마스크 되살리기」로 다시)`,3200)}  // §196 끝나면 마스크 풀기(결과는 이미 합성됨)
@@ -4124,6 +4137,8 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest
   if(t.matches('[data-inpshow]')){INP.show=t.checked;inpPaint()}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#conti .inp'))return;
   if(t.matches('[data-inpto]')){INP.to=+t.value===INP.i?null:+t.value;return}
+  if(t.matches('[data-inpad]')){INP.ad[t.dataset.inpad]=t.checked;inpAdSave();renderConti();return}
+  if(t.matches('[data-inpadn]')){INP.ad.dn=Math.round(+t.value*100)/100;inpAdSave();renderConti();return}
   if(t.matches('[data-inpf]')&&koHas(t.value)){const f=t.dataset.inpf;koField(t.value).then(r=>{INP[f]=r.text;t.value=r.text;toast(koNote(r),3200)})}});  // §193 한글로 적으면 칸을 벗어날 때 태그로
 // 단축키: B 붓 · E 지우개 · [ ] 크기 · Ctrl+Z 되돌리기
 document.addEventListener('keydown',e=>{if(typeof CT_TAB==='undefined'||CT_TAB!=='inpaint'||!document.querySelector('#conti .inp')||e.target.closest?.('input,textarea,select,[contenteditable],dialog'))return;const k=e.key;
