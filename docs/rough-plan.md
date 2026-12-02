@@ -1700,3 +1700,7 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 블록 인물은 저장한 글 대신 늘 블록에서 바로 만듦(`sdBaseOf`) — 그림 작업 「캐릭터 SD 기본 프롬프트」 칸은 읽기 전용으로 고정 글을 보여 줌. 「직접 고치기」를 누르면 고정 글을 복사해 고칠 수 있고(구도·표정 블록은 그대로), 「영역 고정으로」로 되돌림
 - 네거티브: 작가가 준 글로 고정(`kit.eunhwi.neg` = 공통 네거티브 기본값). 구도·표정 블록의 상황별 줄만 맨 앞에 더하고, 포지티브에 있는 태그와 부딪히는 태그만 자동으로 뺌
 - 줄·빈 줄(영역 구분)을 그대로 WebUI에 보냄 — `sdMapTags`가 빈 줄을 지우던 것을 고침
+## 184. Forge에서 Hires 컷 생성 500 오류 고침(2026-12-02) 요청: 「SD로 생성」에 WebUI 오류 500 · argument of type 'NoneType' is not iterable
+
+- 원인: 작가 WebUI는 Forge. Hires fix를 켠 txt2img(① 얼굴 클로즈업 · ② 단순 상반신 · 큰 크기)를 API로 보낼 때 `hr_additional_modules`가 비어 있으면 Forge가 `'Use same choices' in None`에서 멈춤
+- Hires를 켤 때 `hr_checkpoint_name: Use same checkpoint` · `hr_additional_modules: [Use same choices]` · `hr_sampler_name: Use same sampler` · `hr_scheduler: Use same scheduler`를 함께 보냄(A1111은 모르는 칸을 무시)
