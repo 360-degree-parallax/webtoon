@@ -3381,11 +3381,14 @@ const uniqTags=a=>{const s=new Set();return a.filter(t=>{const k=sdName(t);if(!k
 // ---------- SD 작업 DB(rough/sd-db.js) — 블록·구도·표정·상황별 네거티브·정물·쓰지 말 태그·톤 ----------
 const SDK=()=>window.SD_DB||{};
 const kitOf=name=>{const k=SDBASE[name]?.kit;return k&&SDK().kit?.[k]||null};
+// 영역별 고정(§183): 블록 인물은 저장한 글 대신 늘 블록의 영역 순서(sections) 그대로 + 블록 네거티브 · 「직접 고치기」(own)면 저장한 글
+const kitTpl=K=>K.sections?K.sections.map(s=>s?`${s[1]},`:'').join('\n'):`${K.front},\n{구도}, {표정},\n${K.face},\n{의상},\n${K.back}`;
+const sdBaseOf=nm=>{const B=SDBASE[nm]||{},K=kitOf(nm);return K&&!B.own?{...B,pos:kitTpl(K),neg:K.neg,fixed:true}:B};
 const anyKit=()=>Object.values(SDBASE).map(b=>b&&b.kit&&SDK().kit?.[b.kit]).find(Boolean)||null;
 const sdEdit=(i,f)=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.[f]??null};
 function setSdEdit(i,f,v){const k=cutIdxOf(state.panels[i]);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(v==null)delete ed[f];else ed[f]=v;saveScenes()}
 // 태그 하나씩 바꾸기(쉼표·줄바꿈·BREAK 모양은 그대로) — fn(태그) → 글 / null(빼기)
-function sdMapTags(str,fn){return String(str||'').replace(/[^,\n]+/g,tok=>{const t=tok.trim();if(!t||t==='BREAK'||/^<lora:/.test(t))return tok;const r=fn(t);return r==null?'':(tok.match(/^\s*/)[0]+r)}).replace(/(,\s*){2,}/g,', ').replace(/^\s*,\s*|,\s*$/g,'').replace(/,\s*\n/g,',\n').replace(/\n\s*,/g,'\n')}
+function sdMapTags(str,fn){return String(str||'').replace(/[^,\n]+/g,tok=>{const t=tok.trim();if(!t||t==='BREAK'||/^<lora:/.test(t))return tok;const r=fn(t);return r==null?'':(tok.match(/^\s*/)[0]+r)}).replace(/(,[ \t]*){2,}/g,', ').replace(/^\s*,\s*|,\s*$/g,'').replace(/,[ \t]*\n/g,',\n').replace(/\n[ \t]*,/g,'\n')}  // 빈 줄(영역 구분)은 그대로
 // 구도 블록: 컷 동작·샷·앵글로 고름(컷마다 바꿀 수 있음 pageEdits[컷].sdcomp)
 function sdCompAuto(x,T){const a=T.act.join(', '),p=x.p;if(!(x.o.layerCast||[]).length)return'';
   if(p.shot==='디테일'&&SD_HAND.test(a))return'hand';
@@ -3413,7 +3416,7 @@ function sdCutTags(x){const o=x.o,p=x.p,who=(o.layerCast||[]).map(c=>c.name),mai
   return{act,expr,frame:sdTags(frame),ang:sdTags(ang),bg:place.length?place:['white background','simple background'],place,props,looking:act.some(t=>/^looking/.test(t))?[]:['looking at viewer']}}
 // base: {pos, neg} 작가가 쓰던 WebUI 프롬프트 → 자리 바꿔 끼운 {pos, neg, note}. 캐릭터 네거티브가 비면 공통 네거티브
 // 자리표: {자세}(컷 태그 전부) · {구도}(구도 블록 + 동작·화면·앵글·소품) · {표정}(표정 블록 또는 감정 태그) · {의상}(블록 인물: 화면 범위별 의상)
-function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',B=SDBASE[main]||{},T=sdCutTags(x),K=kitOf(main),C=sdCompOf(x,T),E=sdExprOf(x,main);
+function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',B=sdBaseOf(main),T=sdCutTags(x),K=kitOf(main),C=sdCompOf(x,T),E=sdExprOf(x,main);
   const sitting=T.act.some(t=>/sitting|kneeling|squatting|seiza|indian style|lying/.test(t))||/sitting/.test(C?.pos||''),cropped=!T.frame.includes('full body');
   const compTags=C?sdTags(C.pos):[],exprTags=E?sdTags(E.pos):T.expr,frame=compTags.some(t=>SD_FRAMETAG.test(sdName(t)))?[]:T.frame;
   const actW=T.act.map((t,k)=>k<2?`(${t}:1.2)`:t),looking=compTags.some(t=>/^looking|^facing/.test(sdName(t)))?[]:T.looking;
@@ -3423,12 +3426,14 @@ function sdBuild(x){const o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who|
   if(B.pos&&B.pos.trim()){
     const parts=sdSplit(B.pos).map(s=>s.trim());
     const clean=s=>sdTags(s).filter(t=>!SD_SLOT.test(sdName(t))&&!(cropped&&SD_FEET.test(sdName(t)))&&!(sitting&&/^(tall|long legs)$/.test(sdName(t)))&&!(many&&/^solo$/.test(sdName(t))));
-    if(/\{(구도|표정|의상)\}/.test(B.pos)){
-      const comp=uniqTags([...compTags,...actW,...looking,...frame,...T.ang,...T.props]).join(', ');
+    if(/\{(구도|표정|의상|소품|배경)\}/.test(B.pos)){
+      const hasProp=/\{소품\}/.test(B.pos),comp=uniqTags([...compTags,...actW,...looking,...frame,...T.ang,...(hasProp?[]:T.props)]).join(', ');
       const full=T.frame.includes('full body')||/full body/.test(C?.pos||''),cow=T.frame.includes('cowboy shot')||/cowboy shot/.test(C?.pos||'');
       const wear=K?.costume?(full?K.costume.full:cow?`${K.costume.upper}, ${K.costume.waist}`:K.costume.upper):'';
-      pos=B.pos.replace(/\{자세\}|\{구도\}/g,comp).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')).replace(/\{의상\}/g,wear);
-      const seen=new Set();pos=sdMapTags(pos,t=>{const n=sdName(t);if((many&&n==='solo')||(sitting&&/^(tall|long legs)$/.test(n))||seen.has(n))return null;seen.add(n);return t});  // 블록끼리 겹친 태그는 앞의 것만
+      pos=B.pos.replace(/\{자세\}|\{구도\}/g,comp).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')).replace(/\{의상\}/g,wear).replace(/\{소품\}/g,uniqTags(T.props).join(', ')).replace(/\{배경\}/g,(T.place.length?T.place:['white background']).join(', '));
+      pos=pos.split('\n').filter(l=>!/^\s*,\s*$/.test(l)).join('\n');  // 빈 자리 줄(소품 없음 등)은 뺌
+      const seen=new Set(),dd=t=>{const n=sdName(t);if((many&&n==='solo')||(sitting&&/^(tall|long legs)$/.test(n))||seen.has(n))return null;seen.add(n);return t};  // 블록끼리 겹친 태그는 앞의 것만
+      pos=pos.split('\n').map(l=>{if(!l.trim())return '';const r=sdMapTags(l,dd).trim();return r?(/,\s*$/.test(l)?`${r},`:r):null}).filter(l=>l!=null).join('\n').replace(/\n{3,}/g,'\n\n').trim();  // 줄(영역)·빈 줄 그대로
       if(C)note.push(`구도 블록 「${C.label}」${C.note?` — ${C.note}`:''}`);if(E)note.push(`표정 블록 「${E.label}」${E.note?` — ${E.note}`:''}`);
     }else if(/\{자세\}/.test(B.pos))pos=B.pos.replace(/\{자세\}/g,cut.join(', '));
     else{const first=clean(parts[0]);pos=[[...first,...cut].join(', '),...parts.slice(1).map(s=>clean(s).join(', '))].filter(Boolean).join('\nBREAK\n')}
@@ -3465,7 +3470,7 @@ function sdToneApply(pos,neg,id){const T=SDK().tone?.[id];if(!T)return{pos,neg};
   const ap=(T.posAdd||[]).filter(t=>!pn.has(sdName(t))),an=(T.negAdd||[]).filter(t=>!nn.has(sdName(t)));
   return{pos:ap.length?`${pos}, ${ap.join(', ')}`:pos,neg:an.length?`${neg}, ${an.join(', ')}`:neg}}
 // 인물 얼굴 태그(머리·눈·피부·성별) — ADetailer·눈·목 프롬프트에
-function sdFace(name){const src=String(SDBASE[name]?.pos||NAITAGS[name]||'').replace(/<[^>]+>/g,',').replace(/\bBREAK\b|\{[^}]*\}/g,',');
+function sdFace(name){const src=String(sdBaseOf(name).pos||NAITAGS[name]||'').replace(/<[^>]+>/g,',').replace(/\bBREAK\b|\{[^}]*\}/g,',');
   const tags=sdTags(src).filter(t=>!/^</.test(t)&&/(hair|eyes|pupils|eyelashes|bangs|ahoge|skin|^mature|handsome|beautiful)/.test(sdName(t))&&!/(ornament|ribbon|clip|band|accessory|headdress|hat)/.test(sdName(t)));
   const g=sdTags(src).map(sdName).find(t=>/^(1boy|1girl|boy|girl)$/.test(t))||'';
   return{tags,gender:g?(/boy/.test(g)?'1boy':'1girl'):'',male:/boy/.test(g)||/\b(male|man)\b/.test(src)}}
@@ -3795,8 +3800,8 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     <label class="dw-comt"><span>ADetailer · 인페인트 그림체 꼬리</span><textarea rows="2" data-sdcom="adTail" spellcheck="false">${esc(C.adTail)}</textarea></label>
     <p class="dw-note">체크포인트·VAE는 붙여 넣기로 바꾸지 않아요(모델을 다시 불러와서) — WebUI에서 맞는지 눈으로 확인하세요. <button type="button" class="link" data-sdcomreset>기본값으로</button></p>`;
   const base=`<p class="dw-note">쓰던 WebUI 프롬프트(로라 · 외형 · BREAK 옷 묶음)와 네거티브를 그대로 붙여 넣으세요. 컷마다 자세·표정·시선·화면 범위·바탕만 바꿔 끼워요. 끼울 자리는 <code>{자세}</code>(컷 태그 전부) 또는 <code>{구도}</code> · <code>{표정}</code> · <code>{의상}</code>으로 나눠 적어도 돼요.</p>
-    ${names.map(nm=>`<div class="dw-base"><b>${esc(nm)}${Object.entries(SDK().kit||{}).map(([k,K])=>SDBASE[nm]?.kit===k?`<small class="dw-kiton">${esc(K.name)} 블록</small>`:`<button type="button" class="link dw-kitbtn" data-sdkit="${esc(nm)}" data-kit="${k}" title="공통 앞 + {구도} + {표정} + 얼굴 + {의상} + 공통 뒤 블록으로 채워요 · 컷마다 구도·표정·의상만 바뀌어요">${esc(K.name)} 블록으로 채우기</button>`).join('')}</b><textarea rows="4" data-sdbase="${esc(nm)}" data-f="pos" spellcheck="false" placeholder="포지티브 (로라·외형·옷·화질)">${esc(SDBASE[nm]?.pos||'')}</textarea><textarea rows="2" data-sdbase="${esc(nm)}" data-f="neg" spellcheck="false" placeholder="네거티브 (비우면 공통 네거티브)">${esc(SDBASE[nm]?.neg||'')}</textarea></div>`).join('')||'<p class="empty">이 씬에 나오는 인물이 없어요</p>'}`;
-  const nb=names.filter(nm=>SDBASE[nm]?.pos).length;
+    ${names.map(nm=>`<div class="dw-base"><b>${esc(nm)}${Object.entries(SDK().kit||{}).map(([k,K])=>SDBASE[nm]?.kit===k?`<small class="dw-kiton">${esc(K.name)} 블록${SDBASE[nm].own?' · 직접 고침':' · 영역별 고정'}</small>${SDBASE[nm].own?`<button type="button" class="link" data-sdkitfix="${esc(nm)}" title="적은 글을 버리고 블록 영역 순서로 다시 고정해요">영역 고정으로</button>`:`<button type="button" class="link" data-sdkitown="${esc(nm)}" title="고정된 글을 복사해 직접 고쳐요 · 구도·표정 블록은 그대로">직접 고치기</button>`}`:`<button type="button" class="link dw-kitbtn" data-sdkit="${esc(nm)}" data-kit="${k}" title="공통 앞 + {구도} + {표정} + 얼굴 + {의상} + 공통 뒤 블록으로 채워요 · 컷마다 구도·표정·의상만 바뀌어요">${esc(K.name)} 블록으로 채우기</button>`).join('')}</b><textarea data-sdbase="${esc(nm)}" data-f="pos" spellcheck="false" placeholder="포지티브 (로라·외형·옷·화질)"${sdBaseOf(nm).fixed?' readonly title="영역별 고정 · {자리}만 컷마다 바뀌어요"':''} rows="${sdBaseOf(nm).fixed?16:4}">${esc(sdBaseOf(nm).pos||'')}</textarea><textarea data-sdbase="${esc(nm)}" data-f="neg" spellcheck="false" placeholder="네거티브 (비우면 공통 네거티브)"${sdBaseOf(nm).fixed?' readonly rows="8"':' rows="2"'}>${esc(sdBaseOf(nm).neg||'')}</textarea></div>`).join('')||'<p class="empty">이 씬에 나오는 인물이 없어요</p>'}`;
+  const nb=names.filter(nm=>sdBaseOf(nm).pos).length;
   const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 스케치가 빈 컷에 차례로 들어가요">스케치 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label>${naiBusyBtn('draftall','모든 컷 GPT 초안','data-dwall data-naigenkey="draftall"')}</div>
     <div class="ct-ratio"><label title="선화 스케치 컷 · 높을수록 스케치에서 멀어지고 NovelAI가 더 많이 그려요">스케치 세기 <input type="range" min="0.4" max="0.9" step="0.05" value="${NAI_STR}" data-dwstr> <b>${NAI_STR.toFixed(2)}</b></label><label title="색이 있는 초안(레퍼런스)을 넣은 컷 · 낮을수록 레퍼런스를 그대로 따라요">레퍼런스 세기 <input type="range" min="0.15" max="0.7" step="0.05" value="${NAI_REF_STR}" data-dwrefstr> <b>${NAI_REF_STR.toFixed(2)}</b></label><label>컷 비율 기준 <select data-ratioref aria-label="컷 비율 기준">${ratioOptions()}</select></label><small>식자·대사는 그림에 넣지 않아요</small></div>
     ${(()=>{const A=drawAiState(),t=A.at?new Date(A.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
@@ -3870,7 +3875,9 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     const rg=t.closest('[data-dwrough]');if(rg){drawUseRough(+rg.dataset.dwrough);return}
     const s=t.closest('[data-dwsdp]');if(s){const i=+s.dataset.dwsdp;CT_CUR=i;setSdp(i,s.dataset.v);renderConti();return}
     const kb=t.closest('[data-sdkit]');if(kb){const nm=kb.dataset.sdkit,K=SDK().kit?.[kb.dataset.kit];if(!K)return;const had=SDBASE[nm]?.pos;if(had&&!confirm(`${nm}의 SD 기본 프롬프트를 ${K.name} 블록으로 바꿀까요? 지금 적은 프롬프트는 지워져요`))return;
-      SDBASE[nm]={kit:kb.dataset.kit,pos:`${K.front},\n{구도}, {표정},\n${K.face},\n{의상},\n${K.back}`,neg:K.neg};saveSdBase();DW_OPEN.add('base');renderConti();toast(`${nm}: ${K.name} 블록으로 채웠어요 · 컷마다 구도·표정·의상만 바뀌어요`,2600);return}
+      SDBASE[nm]={kit:kb.dataset.kit};saveSdBase();DW_OPEN.add('base');renderConti();toast(`${nm}: ${K.name} 블록으로 영역별 고정했어요 · 컷마다 구도·표정·소품·의상·배경만 바뀌어요`,2600);return}
+    const ko=t.closest('[data-sdkitown]');if(ko){const nm=ko.dataset.sdkitown,b=sdBaseOf(nm);SDBASE[nm]={...SDBASE[nm],pos:b.pos,neg:b.neg,own:true};saveSdBase();renderConti();toast(`${nm}: 고정된 글을 복사했어요 · 이제 직접 고칠 수 있어요`,2400);return}
+    const kf=t.closest('[data-sdkitfix]');if(kf){const nm=kf.dataset.sdkitfix;if(!confirm(`${nm}: 직접 고친 글을 버리고 영역별 고정으로 돌아갈까요?`))return;SDBASE[nm]={kit:SDBASE[nm].kit};saveSdBase();renderConti();return}
     const dt=t.closest('[data-sddt]');if(dt){DW_DT=dt.dataset.sddt;DW_OPEN.add('dict');renderConti();return}
     const dc=t.closest('[data-sdcp]');if(dc){copyText(dc.dataset.sdcp);return}
     if(t.closest('[data-sdcheck]')){sdCheck();return}
