@@ -196,7 +196,7 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   assert(await ev(() => { const r = document.getElementById('wreset'), d = document.getElementById('gDb'); return r && r.textContent.trim() === '전체 초기화' && r.nextElementSibling === d; }), '전체 초기화가 DB 왼쪽');
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
     "export async function refineNai(k,pl,o){window._dcalls=(window._dcalls||0)+1;window._dpl=pl;window._dsk=(o.sketches||[]).map(x=>x.n+':'+x.media+':'+(x.data.length>20));return {cuts:pl.cuts.map(c=>({n:c.n,base:'AI draft base, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
-    "export async function refineNaiCuts(k,pl,ns,o){window._dcalls=(window._dcalls||0)+1;window._donly=ns;window._dsk=(o.sketches||[]).map(x=>x.n+':'+x.media);return {cuts:ns.map(n=>({n,base:'AI sketch base, '+n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
+    "export async function refineNaiCuts(k,pl,ns,o){window._dcalls=(window._dcalls||0)+1;window._donly=ns;window._dsk=(o.sketches||[]).map(x=>x.n+':'+x.media+(x.kind==='ref'?':ref':''));return {cuts:ns.map(n=>({n,base:'AI sketch base, '+n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
   await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}\n@준 "누구?"', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; showView('layout'); });
   await p.click('#conti [data-cttab="draw"]'); await p.waitForSelector('#conti .dcard');
   assert(await ev(() => CT_TAB === 'draw' && localStorage.getItem('rough-ct-tab') === 'draw' && document.querySelectorAll('#conti .dcard').length === 2), '그림 작업 탭 · 기억');
@@ -238,6 +238,14 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   assert(two.calls === 2 && JSON.stringify(two.only) === '[2]' && JSON.stringify(two.sk) === '["2:image/jpeg"]' && two.st === 'ok' && /AI sketch base, 2/.test(sent[sent.length - 1].input), '새 스케치 컷만 Claude가 스케치를 읽어 다시 뽑음 ' + JSON.stringify(two));
   await p.waitForTimeout(300); await p.click('#conti [data-dwdraft="0"]'); await p.waitForTimeout(600);
   assert(await ev(() => window._dcalls === 2), '다시 만들기는 추론 없이(스케치가 그대로면)');
+  // 색이 있는 초안(레퍼런스) → 그림을 강하게: Claude에 레퍼런스로 · img2img 세기 낮게(0.35)
+  const nSent = sent.length;
+  await ev(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 1200; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 600, 1200); gr.addColorStop(0, '#9ad'); gr.addColorStop(0.5, '#c9e'); gr.addColorStop(1, '#7c6'); g.fillStyle = gr; g.fillRect(0, 0, 600, 1200); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 'ref.png', { type: 'image/png' }), '0|sketch'); });
+  for (let k = 0; k < 80 && sent.length <= nSent; k++) await p.waitForTimeout(100); await p.waitForTimeout(400);
+  const rf = await ev(() => ({ color: IMG.sketch[sketchId(SCENES[SCUR].id, 0)].color, mode: refMode(0), sk: window._dsk, label: document.querySelector('#conti .dcard[data-ct="0"] .dw-slot .dw-cap b').textContent, on: document.querySelector('#conti [data-dwref="0"][data-v="ref"]').getAttribute('aria-pressed') }));
+  assert(sent.length > nSent && Math.abs(sent[sent.length - 1].parameters.strength - 0.35) < 1e-9 && rf.color === true && rf.mode === 'ref' && JSON.stringify(rf.sk) === '["1:image/jpeg:ref"]' && rf.label === '① 레퍼런스' && rf.on === 'true' && Math.abs(sent[sent.length - 1].parameters.width / sent[sent.length - 1].parameters.height - 0.5) < 0.06, '색이 있는 초안 → 레퍼런스(Claude에 레퍼런스로 · img2img 0.35 · 레퍼런스 비율) ' + JSON.stringify(rf));
+  const n2 = sent.length; await p.click('#conti [data-dwref="0"][data-v="sketch"]'); for (let k = 0; k < 80 && sent.length <= n2; k++) await p.waitForTimeout(100);
+  assert(sent.length > n2 && Math.abs(sent[sent.length - 1].parameters.strength - 0.7) < 1e-9 && await ev(() => refMode(0) === 'sketch' && JSON.stringify(window._dsk) === '["1:image/jpeg"]'), '스케치로 바꾸면 Claude가 스케치로 다시 읽고 세기 0.7');
   await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
   // SD 작업 DB(sd-db.js): 은휘 블록 · 구도 블록 · 표정 블록 · 쓰지 말 태그 · 톤 · 정물 · 사전
   await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 턱을 괸다. {중경}', '@준 "들어와."\n@준이 웃는다. {클로즈업} {감정 기쁨}', '탁자 위의 찻잔. {디테일}'); compute(false); DW_OPEN.add('base'); renderConti(); });

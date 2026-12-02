@@ -326,11 +326,17 @@ const SKETCH_RULE = `스케치: 아래 그림은 작가가 그 번호 컷에 그
 - 글(action)과 스케치가 다르면 자세·구도·화면 범위는 스케치를 따른다. 인물이 누구인지·감정·옷·소품 이름은 글과 설정을 따른다.
 - 스케치는 선화 초안이라 색·명암·화풍은 읽지 않는다(화풍은 설정의 style). 스케치 안의 글자·말풍선·화살표·메모는 그리지 않는다.
 - 스케치가 없는 컷은 지금처럼 글로만 짠다.`;
+// 레퍼런스: 색을 칠한 초안·완성에 가까운 그림 — 그림에 보이는 것을 가장 강하게 옮김
+const REF_RULE = `레퍼런스: "레퍼런스"라고 붙은 그림은 작가가 그 컷에 넣은 색이 있는 초안(완성에 가까운 그림)이다. 이 컷은 그림을 가장 강하게 따른다.
+- 스케치에서 읽는 것(화면 범위·인원·자세·손·시선·고개·인물 위치·카메라 높이)에 더해 표정, 머리 모양과 색, 눈색, 옷의 종류·색·여밈·소매·허리띠, 손에 든 것과 소품, 배경의 장소와 요소(건물·나무·꽃·산·하늘·바닥), 날씨·시간대, 빛의 방향과 분위기, 주된 색감까지 그림에 보이는 대로 태그로 옮긴다.
+- 그림이 흰 바탕이 아니면 white background·simple background를 쓰지 않고 그림의 배경을 쓴다. 흩날리는 꽃잎·빛 같은 효과도 보이면 넣는다.
+- 글(action)과 그림이 다르면 그림을 따른다. 인물이 누구인지와 설정의 고정 외형 태그는 지킨다. 그림에 없는 것은 새로 넣지 않는다.
+- 붓 터치·선 굵기 같은 그림체는 설정의 style을 따른다. 그림 안의 글자·말풍선은 그리지 않는다.`;
 function withSketches(blocks, sketches) {
   if (!sketches || !sketches.length) return blocks;
-  const ask = blocks[blocks.length - 1];
-  const imgs = sketches.flatMap(s => [{ type: 'text', text: `${s.n}번 컷 스케치:` }, { type: 'image', source: { type: 'base64', media_type: s.media || 'image/jpeg', data: s.data } }]);
-  return [...blocks.slice(0, -1), { type: 'text', text: SKETCH_RULE }, ...imgs, ask];
+  const ask = blocks[blocks.length - 1], hasRef = sketches.some(s => s.kind === 'ref');
+  const imgs = sketches.flatMap(s => [{ type: 'text', text: `${s.n}번 컷 ${s.kind === 'ref' ? '레퍼런스(색이 있는 초안)' : '스케치'}:` }, { type: 'image', source: { type: 'base64', media_type: s.media || 'image/jpeg', data: s.data } }]);
+  return [...blocks.slice(0, -1), { type: 'text', text: SKETCH_RULE + (hasRef ? '\n\n' + REF_RULE : '') }, ...imgs, ask];
 }
 const onlyAsk = ns => `\n이번에는 cuts 중 n=${ns.join(', ')}인 컷만 쓴다. 반환 cuts에는 그 컷만 넣는다. 다른 컷은 앞뒤 연속성(의상·위치·조명)을 맞추는 데만 쓴다. 작가 요청이 있으면 그 컷의 샷·인원 같은 draft 값은 지키면서 요청을 가장 먼저 반영한다.`;
 export async function refineNaiCut(apiKey, payload, n, request, { onStatus } = {}) {
