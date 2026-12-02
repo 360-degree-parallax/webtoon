@@ -1680,6 +1680,17 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .sd-add{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:3px 6px;border:1px dashed var(--tg3);border-radius:6px;background:transparent;font:inherit;font-size:12px;color:var(--tg9)}
 #conti .sd-add:focus{outline:none;border-style:solid;border-color:var(--tb);background:#fff}
 #conti .sd-add.on{border-style:solid;border-color:var(--tb);background:#fff;color:var(--tb)}
+/* §189 세기 낮음/높음 · 결과 보고 조절하기 묶음 */
+#conti .dw-lvs{display:grid;gap:6px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--tg05)}
+#conti .dw-lvh{display:flex;gap:8px;align-items:baseline}#conti .dw-lvh small{color:var(--tg5);font-size:12px}
+#conti .dw-lv{display:grid;grid-template-columns:84px repeat(3,auto) 1fr;gap:4px;align-items:center}
+#conti .dw-lvl{font-size:13px;font-weight:700;color:var(--tg7)}
+#conti .dw-lv button[role=radio]{border:1px solid var(--tg2);padding:5px 12px;border-radius:999px;background:var(--tcard);color:var(--tg7);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#conti .dw-lv button[role=radio] small{color:var(--tg5);font-weight:500}
+#conti .dw-lv button[aria-checked=true]{background:var(--tb);border-color:var(--tb);color:#fff}#conti .dw-lv button[aria-checked=true] small{color:#fff}
+#conti .dw-lv button:disabled{opacity:.5;cursor:default}
+#conti .dw-lvn{grid-column:-2;color:var(--tg5);font-size:12px}
+#conti .dw-tipgs{display:grid;gap:8px}#conti .dw-tipg>b{display:block;font-size:12px;color:var(--tg5);margin:0 0 4px}#conti .dw-tipg .dw-chips{margin:0}
 /* §187 SD 진행바 멈추기 */
 #conti .dw-pbar .dw-pstop{margin-left:8px;font-size:12px;color:var(--tg5)}
 #conti .dw-pbar .dw-pstop:hover{color:#e5484d}

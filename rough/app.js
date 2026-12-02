@@ -3559,19 +3559,45 @@ function sdTodo(x,P,ad){const d=dImg(x.i,'draft')?'② GPT 초안':dImg(x.i,'fin
 const SD_TIP={A:['구도가 초벌과 너무 다름 → Weight 올리기','그림이 뻣뻣하거나 초벌의 어색함이 남음 → Weight 내리기','초벌 인체가 어색함 → Weight 0.3~0.4로 SD에게 맡기기'],
   B:['그림체가 덜 바뀜 → 디노이즈 올리기','구도가 무너짐 → Weight 올리기(0.7~0.8)','그림이 뻣뻣함 → Weight 내리기'],
   inp:['그림체가 덜 바뀜 → 디노이즈 +0.05','각도가 틀어짐 → 디노이즈 −0.05','파일 이름의 스텝이 1이 아니면 그림 전체가 다시 그려진 것']};
-// 「결과 보고 조절하기」 버튼: [증상, 버튼 글, 바꿀 값(w = ControlNet Weight · d = 디노이즈), 더할 값 또는 '=값'] — 누르면 이 컷 값만 바꾸고 SD가 연결돼 있으면 바로 다시 생성
-const SD_TIPB={A:[['구도가 초벌과 너무 다름','Weight +0.1','w',0.1],['그림이 뻣뻣하거나 초벌의 어색함이 남음','Weight −0.1','w',-0.1],['초벌 인체가 어색함','Weight 0.35 · SD에게 맡기기','w','=0.35']],
-  B:[['그림체가 덜 바뀜','디노이즈 +0.05','d',0.05],['구도가 무너짐','Weight +0.05','w',0.05],['그림이 뻣뻣함','Weight −0.1','w',-0.1]],
-  inp:[['그림체가 덜 바뀜','디노이즈 +0.05','d',0.05],['각도가 틀어짐','디노이즈 −0.05','d',-0.05]]};
+// 「결과 보고 조절하기」 버튼(§189 자세히): [증상, 버튼 글, 바꿀 값, 더할 값 또는 '=값', 묶음] — 누르면 이 컷 값만 바꾸고 SD가 연결돼 있으면 바로 다시 생성
+//   w = ControlNet Weight · d = 디노이즈(img2img) · h = Hires 디노이즈(txt2img) · a = ADetailer 얼굴 세기(꺼져 있으면 켬)
+var SD_TIP_F=['sdcnw','sddn','sdhrdn','sdad','sdaddn'];
+const SD_TIPG={w:'구도 · ControlNet',d:'그림체 · 디노이즈',h:'디테일 · Hires',a:'얼굴 · ADetailer'};
+const SD_TIP_FACE=[['얼굴이 캐릭터 같지 않음','ADetailer +0.05','a',0.05],['얼굴이 많이 다름 · 눈색이 틀림','ADetailer +0.1','a',0.1],['얼굴이 납작하거나 떠 보임','ADetailer −0.05','a',-0.05],['얼굴이 몸과 따로 놂','ADetailer −0.1','a',-0.1]];
+const SD_TIPB={A:[['구도가 초벌과 너무 다름','Weight +0.1','w',0.1],['구도가 조금 다름','Weight +0.05','w',0.05],['그림이 뻣뻣하거나 초벌의 어색함이 남음','Weight −0.1','w',-0.1],['조금 뻣뻣함','Weight −0.05','w',-0.05],['초벌 인체가 어색함','Weight 0.35 · SD에게 맡기기','w','=0.35'],
+    ['선·디테일이 뭉개짐','Hires 디노이즈 +0.05','h',0.05],['키우면서 얼굴·옷이 바뀜','Hires 디노이즈 −0.05','h',-0.05],...SD_TIP_FACE],
+  B:[['그림체가 덜 바뀜','디노이즈 +0.05','d',0.05],['그림체가 거의 안 바뀜','디노이즈 +0.1','d',0.1],['옷·소품·배경이 초안과 달라짐','디노이즈 −0.05','d',-0.05],['초안과 완전히 달라짐','디노이즈 −0.1','d',-0.1],
+    ['구도가 무너짐','Weight +0.05','w',0.05],['구도가 크게 무너짐','Weight +0.1','w',0.1],['그림이 뻣뻣함','Weight −0.1','w',-0.1],['초안 선이 그대로 비침','Weight −0.15','w',-0.15],...SD_TIP_FACE],
+  inp:[['그림체가 덜 바뀜','디노이즈 +0.05','d',0.05],['각도가 틀어짐','디노이즈 −0.05','d',-0.05],['거의 안 바뀜','디노이즈 +0.1','d',0.1],['경계가 티 남 · 너무 많이 바뀜','디노이즈 −0.1','d',-0.1]]};
 const sdTipKind=P=>P.tab==='txt2img'?'A':P.tab==='inpaint'?'inp':'B';
-const sdTipOk=(P,f)=>f==='w'?!!P.cn:P.tab!=='txt2img'&&P.dn!=null;
-function sdTipApply(i,j){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),B=sdpBase(x),[sym,lab,f,v]=SD_TIPB[sdTipKind(P)][j]||[];if(!f||!sdTipOk(P,f))return;
-  const cur=f==='w'?P.cn[0]:P.dn,base=f==='w'?B.cn[0]:B.dn,[lo,hi]=f==='w'?[0.1,1.2]:[0.05,1];
-  const nv=Math.round(Math.min(hi,Math.max(lo,typeof v==='string'?+v.slice(1):cur+v))*100)/100;
-  setSdEdit(i,f==='w'?'sdcnw':'sddn',nv===base?null:nv);CT_CUR=i;
+const sdTipOk=(P,f)=>f==='w'?!!P.cn:f==='h'?!!P.hires:f==='a'?P.tab!=='inpaint':P.tab!=='txt2img'&&P.dn!=null;
+// 값 하나의 지금·기본·저장 칸·범위
+function sdKnob(x,P,f){const B=sdpBase(x),A=sdAdAuto(x,P),ad=sdAd(x,P),a0=A.dn||P.adDn||0.4;
+  return f==='w'?{cur:P.cn[0],base:B.cn[0],key:'sdcnw',lo:0.1,hi:1.2,name:'Weight'}:f==='h'?{cur:sdComOf(x).hrDn,base:+SDCOM.hrDn,key:'sdhrdn',lo:0.05,hi:0.8,name:'Hires 디노이즈'}
+    :f==='a'?{cur:ad.on?ad.dn:a0,base:a0,key:'sdaddn',lo:0.1,hi:0.7,name:'ADetailer',on:ad.on,auto:A.on}:{cur:P.dn,base:B.dn,key:'sddn',lo:0.05,hi:1,name:'디노이즈'}}
+function sdKnobSet(i,K,nv){setSdEdit(i,K.key,nv===K.base?null:nv);if(K.key==='sdaddn')setSdEdit(i,'sdad',K.auto?null:'on')}
+function sdTipApply(i,j){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),[sym,lab,f,v]=SD_TIPB[sdTipKind(P)][j]||[];if(!f||!sdTipOk(P,f))return;
+  const K=sdKnob(x,P,f),nv=Math.round(Math.min(K.hi,Math.max(K.lo,typeof v==='string'?+v.slice(1):K.cur+v))*100)/100;
+  sdKnobSet(i,K,nv);CT_CUR=i;
   const can=sdBase()&&SD_CONN.state==='ok'&&P.tab!=='inpaint'&&!SD_BUSY.has(i)&&!!(P.id==='merge'?dImg(i,'final'):dImg(i,'draft')||dImg(i,'final'));
-  toast(`${i+1}번 컷 ${f==='w'?'Weight':'디노이즈'} ${cur} → ${nv}${can?' · 다시 생성해요':' · 「설정 통째로 복사」에도 이 값이 들어가요'}`,2600);
+  toast(`${i+1}번 컷 ${K.name} ${f==='a'&&!K.on?'끔':K.cur} → ${nv}${f==='a'&&!K.on?' (켬)':''}${can?' · 다시 생성해요':' · 「설정 통째로 복사」에도 이 값이 들어가요'}`,2600);
   if(can)sdGen(i);else renderConti()}
+// §189 세기 고르기: 디노이즈 · ControlNet · ADetailer를 낮음/높음으로(프리셋 목록 대신) — 누른 값은 「상세 설정」 슬라이더와 같은 칸
+const SD_LV={d:[0.45,0.65],h:[0.25,0.4],w:[0.5,0.85],a:[0.3,0.45]};
+function sdLvHtml(x,P,ad){const i=x.i,R=[],busy=SD_BUSY.has(i);
+  const btn=(f,v,t,on,tip)=>`<button type="button" role="radio" data-sdlv="${i}" data-f="${f}" data-v="${v}" aria-checked="${on}" title="${esc(tip)}"${busy?' disabled':''}>${t}</button>`;
+  const line=(lab,f,cur,base,lohi,why)=>{const[lo,hi]=SD_LV[f],eq=v=>Math.abs(cur-v)<0.001;
+    R.push(`<div class="dw-lv" role="radiogroup" aria-label="${esc(lab)}"><span class="dw-lvl">${lab}</span>${btn(f,lo,`낮음 <small>${lo}</small>`,eq(lo),lohi[0])}${btn(f,hi,`높음 <small>${hi}</small>`,eq(hi),lohi[1])}<small class="dw-lvn">${eq(lo)||eq(hi)?'':`지금 ${cur}`}${cur!==base?` · 프리셋 ${base} <button type="button" class="link" data-sdlv="${i}" data-f="${f}" data-v="">되돌리기</button>`:''}${why?` · ${why}`:''}</small></div>`)};
+  if(P.tab!=='txt2img'&&P.dn!=null){const K=sdKnob(x,P,'d');line('디노이즈','d',K.cur,K.base,['초안을 더 살려요','그림체가 더 많이 바뀌어요'])}
+  else if(P.hires){const K=sdKnob(x,P,'h');line('디노이즈','h',K.cur,K.base,['Hires에서 선명하게만','Hires에서 더 다시 그려요'],'Hires')}
+  if(P.cn){const K=sdKnob(x,P,'w');line('ControlNet','w',K.cur,K.base,['SD가 더 자유롭게','초안 구도를 더 따라요'])}
+  if(P.tab!=='inpaint'){const A=sdAdAuto(x,P),a0=A.dn||P.adDn||0.4,[lo,hi]=SD_LV.a,eq=v=>ad.on&&Math.abs(ad.dn-v)<0.001,v=sdEdit(i,'sdad');
+    R.push(`<div class="dw-lv" role="radiogroup" aria-label="ADetailer"><span class="dw-lvl">ADetailer</span>${btn('a','off','끔',!ad.on,'얼굴을 다시 그리지 않아요')}${btn('a',lo,`낮음 <small>${lo}</small>`,eq(lo),'얼굴을 살짝 다듬어요')}${btn('a',hi,`높음 <small>${hi}</small>`,eq(hi),'얼굴을 더 많이 다시 그려요')}<small class="dw-lvn">${ad.on&&!eq(lo)&&!eq(hi)?`지금 ${ad.dn}`:''}${v!=null||sdEdit(i,'sdaddn')!=null?`${ad.on&&!eq(lo)&&!eq(hi)?' · ':''}자동은 ${A.on?`켬 ${a0}`:'끔'} <button type="button" class="link" data-sdlv="${i}" data-f="a" data-v="">되돌리기</button>`:''}</small></div>`)}
+  return R.length?`<div class="dw-lvs" role="group" aria-label="${i+1}번 컷 세기"><div class="dw-lvh"><b>세기</b><small>이 컷만 · 결과를 보고 더 자세히는 아래 「결과 보고 조절하기」</small></div>${R.join('')}</div>`:''}
+function sdLvSet(i,f,v){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x);CT_CUR=i;
+  if(f==='a'){if(v===''){setSdEdit(i,'sdad',null);setSdEdit(i,'sdaddn',null)}else if(v==='off'){setSdEdit(i,'sdad','off');setSdEdit(i,'sdaddn',null)}else sdKnobSet(i,sdKnob(x,P,'a'),+v)}
+  else{const K=sdKnob(x,P,f);if(v==='')setSdEdit(i,K.key,null);else sdKnobSet(i,K,+v)}
+  renderConti()}
 
 // ---------- SD WebUI API(그림 작업 「SD로 생성」) ----------
 // 주소: 공통 세팅의 「WebUI API 주소」(브라우저에 저장) 또는 rough/serve.py --sd 주소 중계(/sd-proxy). https 사이트는 http WebUI를 브라우저가 막아서 중계를 씀
@@ -3863,8 +3889,9 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
       <section class="dw-fin${next==='sd'?' dw-next':''}" aria-label="${i+1}번 컷 SD 마감">
         <div class="dw-fh"><div><h4>SD 마감 <span class="dw-pn">${P.no} ${P.name}</span>${next==='sd'?' <span class="dw-nx">다음 단계</span>':''}</h4><p>${picked&&P.id!==auto.id?`직접 고름 · 추천은 ${SDP_BY[auto.id].no} ${SDP_BY[auto.id].name} <button type="button" class="link" data-dwsdp="${i}" data-v="">추천으로</button>`:`추천 — ${esc(auto.why)}`}</p></div>
           <div class="dw-copy">${sdBase()?(()=>{const b=SD_BUSY.get(i),no=P.tab==='inpaint'||!(dr||(P.id==='merge'&&fi));return `<button type="button" class="tpill done${b?' busy':''}" data-sdgen="${i}"${b||no?' disabled':''} title="${P.tab==='inpaint'?'인페인트는 마스크가 필요해서 WebUI에서 직접':!dr?'먼저 ② 초안을 만들어 주세요':`WebUI API로 ${P.no} ${P.name} 설정 그대로 만들어 ③에 넣어요`}">${b?`<i class="spin" aria-hidden="true"></i>${esc(b)}`:'SD로 생성'}</button>`})():''}<button type="button" class="tpill${sdBase()?'':' done'}" data-dwcopy="${i}" data-k="all" title="프롬프트 + 네거티브 + 세팅 값(PNG Info 꼴) — WebUI 프롬프트 칸에 붙여 넣고 ↙를 누르면 칸에 채워져요"><span class="lg">설정 통째로 </span>복사</button><button type="button" class="tpill" data-dwcopy="${i}" data-k="prompt" title="포지티브 + Negative prompt 줄만">프롬프트만</button></div></div>
-        <div class="dw-chips" role="group" aria-label="컷 프리셋">${SDP.filter(q=>!q.post).map(chip).join('')}</div>
-        <div class="dw-chips post" role="group" aria-label="후보정 프리셋"><span>후보정</span>${SDP.filter(q=>q.post).map(chip).join('')}</div>
+        ${sdLvHtml(x,P,ad)}
+        ${dwDet(`${i}|sdp`,`<b>프리셋 직접 고르기</b><span>보통은 안 건드려도 돼요 · 방식(txt2img·img2img)·후보정</span>`,`<div class="dw-chips" role="group" aria-label="컷 프리셋">${SDP.filter(q=>!q.post).map(chip).join('')}</div>
+        <div class="dw-chips post" role="group" aria-label="후보정 프리셋"><span>후보정</span>${SDP.filter(q=>q.post).map(chip).join('')}</div>`)}
         <div class="dw-opts">${(()=>{const main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'sdexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'sdtone')||'';
           const opt=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${esc(t)}</option>`;
           return (K?`<label><span>표정 블록</span><select data-sdopt="${i}" data-f="sdexpr">${opt('__auto','자동 · '+(K.expr[ea]?.label||'웃지 않음(감정 태그)'),ev==null?'__auto':'')}${opt('','감정 태그 그대로',ev==null?'__auto':ev)}${Object.entries(K.expr).map(([k,e])=>opt(k,e.label,ev==null?'__auto':ev)).join('')}</select></label>`:'')
@@ -3874,11 +3901,12 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
         <ol class="dw-todo">${sdTodo(x,P,ad).map(t=>`<li>${t}</li>`).join('')}</ol>
         ${f.note.map(t=>`<p class="ct-refs">${esc(t)}</p>`).join('')}
         ${dwDet(pk,'<b>프롬프트 보기 · 수정</b><span>포지티브 · 네거티브 · ADetailer</span>',`${f.fixed&&f.K?.sections?sdPosRows(f.K,f.slots,i):''}${gptBlk('포지티브',f.pos,own?`${i}|sdpos`:'')}${gptBlk('네거티브',f.neg,own?`${i}|sdneg`:'')}${gptBlk(`ADetailer 포지티브 <small>${ad.on?'설정 복사에 들어가요':'이 프리셋은 ADetailer 끔'}</small>`,f.adPos,`${i}|sdad`)}${gptBlk('ADetailer 네거티브',f.adNeg)}`,peIn)}
-        ${(()=>{const B=sdpBase(x),kd=sdTipKind(P),adj=sdEdit(i,'sdcnw')!=null||sdEdit(i,'sddn')!=null,busy=SD_BUSY.has(i);
-          const now=[P.cn?`Weight <b>${P.cn[0]}</b>${P.cn[0]!==B.cn[0]?` <small>(프리셋 ${B.cn[0]})</small>`:''}`:'',P.tab!=='txt2img'&&P.dn!=null?`디노이즈 <b>${P.dn}</b>${P.dn!==B.dn?` <small>(프리셋 ${B.dn})</small>`:''}`:''].filter(Boolean).join(' · ');
-          const btns=SD_TIPB[kd].map(([sym,lab,f],j)=>{const ok=sdTipOk(P,f);return `<button type="button" class="tpill" data-sdtip="${i}" data-j="${j}"${!ok||busy?' disabled':''} title="${ok?`${esc(sym)} → ${esc(lab)} · 이 컷만 바꾸고 SD가 연결돼 있으면 바로 다시 생성`:'이 프리셋에는 없는 값이에요'}"><span>${esc(sym)}</span> <b>${esc(lab)}</b></button>`}).join('');
+        ${(()=>{const kd=sdTipKind(P),adj=SD_TIP_F.some(f=>sdEdit(i,f)!=null),busy=SD_BUSY.has(i);
+          const now=['w','d','h','a'].filter(f=>sdTipOk(P,f)&&SD_TIPB[kd].some(b=>b[2]===f)).map(f=>{const K=sdKnob(x,P,f);return f==='a'&&!K.on?'ADetailer <b>끔</b>':`${K.name} <b>${K.cur}</b>${K.cur!==K.base?` <small>(프리셋 ${K.base})</small>`:''}`}).join(' · ');
+          const groups=['w','d','h','a'].map(g=>{const bs=SD_TIPB[kd].map((b,j)=>[b,j]).filter(([b])=>b[2]===g);if(!bs.length||!sdTipOk(P,g))return '';
+            return `<div class="dw-tipg"><b>${SD_TIPG[g]}</b><div class="dw-chips dw-tipbtns">${bs.map(([[sym,lab],j])=>`<button type="button" class="tpill" data-sdtip="${i}" data-j="${j}"${busy?' disabled':''} title="${esc(sym)} → ${esc(lab)} · 이 컷만 바꾸고 SD가 연결돼 있으면 바로 다시 생성"><span>${esc(sym)}</span> <b>${esc(lab)}</b></button>`).join('')}</div></div>`}).join('');
           const rng=P.cnR?`ControlNet 범위 ${P.cnR}${P.dnR?` · 디노이즈 ${P.dnR}`:''}`:P.dnR?`디노이즈 ${P.dnR}`:'';
-          return dwDet(`${i}|t`,`<b>결과 보고 조절하기</b>${now?`<span>${now}</span>`:''}`,`<div class="dw-chips dw-tipbtns" role="group" aria-label="${i+1}번 컷 결과 보고 조절하기">${btns}${adj?`<button type="button" class="link" data-sdtipreset="${i}">프리셋 값으로</button>`:''}</div>${rng||kd==='inp'?`<p class="dw-note">${rng?`권장 ${rng}`:''}${kd==='inp'?`${rng?' · ':''}${esc(tip[2])}`:''}</p>`:''}`)})()}
+          return dwDet(`${i}|t`,`<b>결과 보고 조절하기</b>${now?`<span>${now}</span>`:''}`,`<div class="dw-tipgs" role="group" aria-label="${i+1}번 컷 결과 보고 조절하기">${groups}${adj?`<button type="button" class="link" data-sdtipreset="${i}">프리셋 값으로</button>`:''}</div>${rng||kd==='inp'?`<p class="dw-note">${rng?`권장 ${rng}`:''}${kd==='inp'?`${rng?' · ':''}${esc(tip[2])}`:''}</p>`:''}`)})()}
       </section>
     </article>`}).join('')+(CT_EMPTY&&nF===n?'<p class="empty ct-alldone">모든 컷을 마감했어요</p>':'')}
 // ---------- 이벤트 ----------
@@ -3905,6 +3933,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     if(t.closest('[data-sdcheck]')){sdCheck();return}
     const sg=t.closest('[data-sdgen]');if(sg){CT_CUR=+sg.dataset.sdgen;sdGen(+sg.dataset.sdgen);return}
     if(t.closest('[data-sdgenall]')){sdGenAll();return}
+    const lv=t.closest('[data-sdlv]');if(lv){sdLvSet(+lv.dataset.sdlv,lv.dataset.f,lv.dataset.v);return}
     const tb=t.closest('[data-sdtip]');if(tb){sdTipApply(+tb.dataset.sdtip,+tb.dataset.j);return}
     const sg2=t.closest('[data-sdseg]');if(sg2){const i=+sg2.dataset.sdseg;CT_CUR=i;setSdEdit(i,sg2.dataset.f,sg2.dataset.v||null);renderConti();return}
     const sz=t.closest('[data-sdsize]');if(sz){if(sz.dataset.up2)setSdEdit(+sz.dataset.sdsize,'sdup2','on');sdSizeLong(+sz.dataset.sdsize,+sz.dataset.l||0);return}
@@ -3912,7 +3941,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     const scn=t.closest('[data-sdcancel]');if(scn){scn.disabled=true;scn.textContent='멈추는 중…';sdCancel(+scn.dataset.sdcancel);return}
     const sc=t.closest('[data-sdsetclr]');if(sc){const i=+sc.dataset.sdsetclr;CT_CUR=i;setSdEdit(i,sc.dataset.f,null);renderConti();return}
     const sr=t.closest('[data-sdsetreset]');if(sr){const i=+sr.dataset.sdsetreset;for(const f of SD_CUT_F)setSdEdit(i,f,null);CT_CUR=i;renderConti();toast(`${i+1}번 컷 SD 설정을 프리셋·공통 세팅 값으로 돌렸어요`);return}
-    const tr=t.closest('[data-sdtipreset]');if(tr){const i=+tr.dataset.sdtipreset;setSdEdit(i,'sdcnw',null);setSdEdit(i,'sddn',null);CT_CUR=i;renderConti();toast(`${i+1}번 컷을 프리셋 값으로 돌렸어요`);return}
+    const tr=t.closest('[data-sdtipreset]');if(tr){const i=+tr.dataset.sdtipreset;for(const f of SD_TIP_F)setSdEdit(i,f,null);CT_CUR=i;renderConti();toast(`${i+1}번 컷을 프리셋 값으로 돌렸어요`);return}
     if(t.closest('[data-sdcomreset]')){SDCOM={...SD_COM_DEF,api:SDCOM.api};saveSdCom();renderConti();toast('SD 공통 세팅을 기본값으로 돌렸어요');return}
     const c=t.closest('[data-dwcopy]');if(c){const i=+c.dataset.dwcopy,x=naiCuts()[i],P=sdpOf(x),all=c.dataset.k==='all';copyText(all?sdInfo(x,P):sdCopyP(x,P));CT_CUR=i;target={kind:'dslot',key:`${i}|final`};
       toast(all?`${i+1}번 컷 ${P.no} ${P.name} 설정을 복사했어요 · WebUI ${SD_TAB[P.tab]} 프롬프트 칸에 붙여 넣고 ↙ · 마감 그림은 Ctrl+V로 ③에`:`${i+1}번 컷 SD 프롬프트를 복사했어요 · 완성 그림을 Ctrl+V로 붙여 넣으면 ③에 들어가요`,3200);return}});
