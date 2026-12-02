@@ -3571,9 +3571,9 @@ var SD_CONN={state:'',msg:'',model:'',cn:[],ad:false,proxy:false,target:''},SD_B
 (async()=>{if(location.protocol!=='http:')return;try{const r=await fetch('/sd-proxy/__ping');if(r.ok){const j=await r.json();SD_CONN.proxy=true;SD_CONN.target=j.target||'';if(typeof VIEW!=='undefined'&&VIEW==='layout')renderConti()}}catch(_){}})();
 const sdBase=()=>SD_CONN.proxy?'/sd-proxy':String(SDCOM.api||'').trim().replace(/\/+$/,'').replace(/\/sdapi\/v1$/,'');
 const sdMixed=()=>!SD_CONN.proxy&&location.protocol==='https:'&&/^http:/i.test(SDCOM.api||'')&&!/^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(SDCOM.api||'');
-async function sdApi(path,body){const b=sdBase();if(!b)throw new Error('공통 세팅에 WebUI API 주소를 넣어 주세요');let r;
-  try{r=await fetch(b+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}
-  catch(e){throw new Error(sdMixed()?'https 사이트에서는 브라우저가 http WebUI 주소를 막아요 · 내 컴퓨터에서 python3 rough/serve.py --sd 주소 로 열어 주세요':'WebUI에 닿지 못했어요 · WebUI를 --api로 켰는지, 다른 주소에서 부르면 --cors-allow-origins도 켰는지 확인해 주세요')}
+async function sdApi(path,body,signal){const b=sdBase();if(!b)throw new Error('공통 세팅에 WebUI API 주소를 넣어 주세요');let r;
+  try{r=await fetch(b+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal})}
+  catch(e){if(e.name==='AbortError')throw e;throw new Error(sdMixed()?'https 사이트에서는 브라우저가 http WebUI 주소를 막아요 · 내 컴퓨터에서 python3 rough/serve.py --sd 주소 로 열어 주세요':'WebUI에 닿지 못했어요 · WebUI를 --api로 켰는지, 다른 주소에서 부르면 --cors-allow-origins도 켰는지 확인해 주세요')}
   if(!r.ok){const t=await r.text().catch(()=>'');throw new Error(`WebUI 오류 ${r.status}${t?' · '+t.replace(/\s+/g,' ').slice(0,160):''}`)}return r.json()}
 async function sdCheck(){SD_CONN.state='busy';SD_CONN.msg='연결 확인 중…';renderConti();
   try{const o=await sdApi('/sdapi/v1/options');SD_CONN.model=o.sd_model_checkpoint||'';
@@ -3601,17 +3601,31 @@ const pngSize=u8=>u8.length>24&&u8[1]===80?[(u8[16]<<24|u8[17]<<16|u8[18]<<8|u8[
 async function sdGen(i){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),src=P.id==='merge'?dImg(i,'final'):dImg(i,'draft')||dImg(i,'final');
   if(P.tab==='inpaint'){toast('인페인트 프리셋은 마스크가 필요해서 WebUI에서 직접 해 주세요 · 「설정 통째로 복사」를 쓰세요',3200);return false}
   if(!src){toast('먼저 ② GPT 초안을 만들어 주세요');return false}if(SD_BUSY.has(i))return false;
-  SD_BUSY.set(i,'보내는 중');SD_PROG.set(i,{p:0,eta:0});renderConti();let poll,ok=false;
-  try{const b64=await imgB64(src.orig instanceof Blob?src.orig:src.src),pl=sdPayload(x,P,b64);
-    poll=setInterval(async()=>{try{const g=await sdApi('/sdapi/v1/progress?skip_current_image=true'),p=Math.max(SD_PROG.get(i)?.p||0,Math.min(1,+g.progress||0));
-      SD_PROG.set(i,{p,eta:+g.eta_relative||0});SD_BUSY.set(i,`생성 중 ${Math.round(p*100)}%`);const el=document.querySelector(`[data-sdgen="${i}"]`);if(el)el.innerHTML=`<i class="spin" aria-hidden="true"></i>${SD_BUSY.get(i)}`;sdProgPaint(i)}catch(_){}},1000);
-    const r=await sdApi(P.tab==='txt2img'?'/sdapi/v1/txt2img':'/sdapi/v1/img2img',pl);let img=(r.images||[])[0];if(!img)throw new Error('WebUI가 그림을 돌려주지 않았어요');
+  const tid=`task(rough-${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)})`,ac=new AbortController();
+  SD_BUSY.set(i,'보내는 중');SD_PROG.set(i,{p:0,eta:0,st:'send',t0:Date.now()});SD_JOB.set(i,{tid,ac,st:'send'});renderConti();let poll,ok=false;
+  try{const b64=await imgB64(src.orig instanceof Blob?src.orig:src.src),pl=sdPayload(x,P,b64);pl.force_task_id=tid;
+    poll=setInterval(()=>sdPoll(i,tid),1000);
+    const r=await sdApi(P.tab==='txt2img'?'/sdapi/v1/txt2img':'/sdapi/v1/img2img',pl,ac.signal);let img=(r.images||[])[0];if(!img)throw new Error('WebUI가 그림을 돌려주지 않았어요');
     const L=sdPlan(x,P);clearInterval(poll);
     if(L.post){sdUpBusy(i,`${L.post[0]}×${L.post[1]}로 키우는 중`);img=await sdExtras(img,{resize_mode:1,upscaling_resize_w:L.post[0],upscaling_resize_h:L.post[1],upscaling_crop:true})}
     if(L.up2){sdUpBusy(i,'2배로 키우는 중');img=await sdExtras(img,{resize_mode:0,upscaling_resize:2})}
     const bin=Uint8Array.from(atob(img),c=>c.charCodeAt(0)),[w,h]=pngSize(bin),f=new File([bin],`cut-${i+1}-sd.png`,{type:'image/png'});f.naiOrig={w,h,...(L.up2?{up:2}:{})};
     await attachCuts([f],i);ok=true;toast(`${i+1}번 컷 ${P.no} ${P.name}로 SD 마감 그림을 ③에 넣었어요 · ${w}×${h}`)}
-  catch(e){toast(e.message,4500)}finally{clearInterval(poll);SD_BUSY.delete(i);SD_PROG.delete(i);renderConti()}return ok}
+  catch(e){if(e.name==='AbortError')toast(`${i+1}번 컷 SD 생성을 멈췄어요`);else toast(e.message,4500)}finally{clearInterval(poll);SD_BUSY.delete(i);SD_PROG.delete(i);SD_JOB.delete(i);renderConti()}return ok}
+// §187 진행률은 이 요청의 작업 ID(force_task_id)로 /internal/progress에서 — 예전에는 WebUI 전체 진행률이라 다른 작업이 100%가 되면 내 작업은 줄 서 있는데도 100%에 멈춘 것처럼 보였음
+// 단계: send(보내는 중) → queue(앞 작업 기다림) → run(그리는 중, 99%까지) → fin(Hires·ADetailer 마무리·그림 받는 중). /internal/progress가 없으면 전체 진행률로(99%까지)
+var SD_JOB=new Map();
+async function sdPoll(i,tid){const J=SD_JOB.get(i);if(!J||J.tid!==tid)return;const old=SD_PROG.get(i)||{p:0,t0:Date.now()};let st,p=old.p,eta=0,info='';
+  try{const g=await sdApi('/internal/progress',{id_task:tid,id_live_preview:-1,live_preview:false});
+    if(g.completed){st='fin';p=Math.max(p,.99)}else if(g.active){p=Math.max(p,Math.min(.99,+g.progress||0));eta=+g.eta||0;st=p>=.99?'fin':'run'}else if(g.queued){st='queue';info=String(g.textinfo||'').replace(/<[^>]+>/g,'').trim()}else st=old.st==='send'?'send':old.st||'send'}
+  catch(_){try{const g=await sdApi('/sdapi/v1/progress?skip_current_image=true');p=Math.max(p,Math.min(.99,+g.progress||0));eta=+g.eta_relative||0;st=p>=.99?'fin':'run'}catch(__){return}}
+  if(!SD_JOB.has(i)||SD_JOB.get(i).tid!==tid)return;J.st=st;
+  SD_PROG.set(i,{...old,p,eta,st,info});SD_BUSY.set(i,st==='queue'?'대기 중':st==='fin'?'마무리 중':st==='run'?`생성 중 ${Math.round(p*100)}%`:'보내는 중');
+  const el=document.querySelector(`[data-sdgen="${i}"]`);if(el)el.innerHTML=`<i class="spin" aria-hidden="true"></i>${SD_BUSY.get(i)}`;sdProgPaint(i)}
+// 멈추기: 이 작업이 그리는 중이면 WebUI 중단(그 작업만), 줄 서 있으면 차례가 왔을 때 중단 — 다른 사람 작업은 건드리지 않음
+async function sdCancel(i){const J=SD_JOB.get(i);if(!J)return;const{tid,ac}=J;ac.abort();
+  for(let k=0;k<300;k++){let g;try{g=await sdApi('/internal/progress',{id_task:tid,id_live_preview:-1,live_preview:false})}catch(_){return}
+    if(g.completed)return;if(g.active){try{await sdApi('/sdapi/v1/interrupt',{})}catch(_){}return}if(!g.queued&&k>3)return;await new Promise(z=>setTimeout(z,2000))}}
 // WebUI 업스케일러(Extras · 공통 세팅의 Hires upscaler, 무료) — 그림을 다시 그리지 않고 키우기만 해서 깨지지 않음
 async function sdExtras(b64,o){const r=await sdApi('/sdapi/v1/extra-single-image',{image:b64,upscaler_1:SDCOM.hrUp,upscaler_2:'None',extras_upscaler_2_visibility:0,...o});if(!r||!r.image)throw new Error('WebUI 업스케일러가 그림을 돌려주지 않았어요');return r.image}
 function sdUpBusy(i,t){SD_BUSY.set(i,t);SD_PROG.set(i,{p:1,eta:0,t});const el=document.querySelector(`[data-sdgen="${i}"]`);if(el)el.innerHTML=`<i class="spin" aria-hidden="true"></i>${t}`;sdProgPaint(i)}
@@ -3669,8 +3683,10 @@ function sdSizeLong(i,l){const x=naiCuts()[i];if(!x)return;const[aw,ah]=sdSizeAu
 // ---------- 진행바 — SD는 WebUI 진행률(/progress)·남은 시간, NovelAI는 진행률을 주지 않아 움직이는 막대 · 「모든 컷」은 k/n컷 ----------
 var SD_PROG=new Map(),RUN_ALL={sd:null,nai:null};
 const sdEta=s=>s>=60?`약 ${Math.floor(s/60)}분 ${Math.round(s%60)}초 남음`:s>=1?`약 ${Math.round(s)}초 남음`:'';
-function sdProgHtml(i){const g=SD_PROG.get(i);if(!g)return'';const pc=Math.round(g.p*100),et=g.p>0?sdEta(g.eta):'';
-  return `<div class="dw-pbar" data-sdprog="${i}"><div class="ct-prog" role="progressbar" aria-label="${i+1}번 컷 SD 생성" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><span>SD ${pc}%${et?` · ${et}`:g.p?'':' · 보내는 중'}</span></div>`}
+function sdProgHtml(i){const g=SD_PROG.get(i);if(!g)return'';const pc=Math.round(g.p*100),et=g.p>0?sdEta(g.eta):'',el=g.t0?Math.round((Date.now()-g.t0)/1000):0,ela=el>=60?`${Math.floor(el/60)}분 ${el%60}초`:`${el}초`;
+  const ind=!g.t&&(g.st==='queue'||g.st==='fin'||g.st==='send'||(!g.st&&!g.p)),stop=SD_JOB.has(i)?`<button type="button" class="link dw-pstop" data-sdcancel="${i}" title="그리는 중이면 WebUI에서 이 작업만 멈추고, 줄 서 있으면 차례가 왔을 때 멈춰요">멈추기</button>`:'';
+  const txt=g.t?esc(g.t):g.st==='queue'?`대기 중 · WebUI에서 앞 작업이 끝나길 기다려요${g.info?` (${esc(g.info.slice(0,40))})`:''}`:g.st==='fin'?'마무리 중 · Hires·ADetailer · 그림 받는 중':g.st==='run'||(!g.st&&g.p>0)?`SD ${pc}%${et?` · ${et}`:''}`:'보내는 중';
+  return `<div class="dw-pbar" data-sdprog="${i}"><div class="ct-prog${ind?' dw-indet':''}" role="progressbar" aria-label="${i+1}번 컷 SD 생성"${ind?'':` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"`}><i${ind?'':` style="width:${pc}%"`}></i></div><span>${txt}${g.t0?` · ${ela}`:''}</span>${stop}</div>`}
 function sdProgPaint(i){const el=document.querySelector(`[data-sdprog="${i}"]`);if(el)el.outerHTML=sdProgHtml(i)}
 const naiProgHtml=(i,what)=>`<div class="dw-pbar"><div class="ct-prog dw-indet" role="progressbar" aria-label="${i+1}번 컷 ${what}"><i></i></div><span>${what}</span></div>`;
 function runAllHtml(){return['sd','nai'].map(k=>{const r=RUN_ALL[k];if(!r)return'';const pc=Math.round(r.k/r.n*100),t=k==='sd'?'모든 컷 SD 마감':'모든 컷 GPT 초안';
@@ -3885,6 +3901,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     const sg2=t.closest('[data-sdseg]');if(sg2){const i=+sg2.dataset.sdseg;CT_CUR=i;setSdEdit(i,sg2.dataset.f,sg2.dataset.v||null);renderConti();return}
     const sz=t.closest('[data-sdsize]');if(sz){if(sz.dataset.up2)setSdEdit(+sz.dataset.sdsize,'sdup2','on');sdSizeLong(+sz.dataset.sdsize,+sz.dataset.l||0);return}
     const u2=t.closest('[data-sdup2]');if(u2){sdUp2(+u2.dataset.sdup2);return}
+    const scn=t.closest('[data-sdcancel]');if(scn){scn.disabled=true;scn.textContent='멈추는 중…';sdCancel(+scn.dataset.sdcancel);return}
     const sc=t.closest('[data-sdsetclr]');if(sc){const i=+sc.dataset.sdsetclr;CT_CUR=i;setSdEdit(i,sc.dataset.f,null);renderConti();return}
     const sr=t.closest('[data-sdsetreset]');if(sr){const i=+sr.dataset.sdsetreset;for(const f of SD_CUT_F)setSdEdit(i,f,null);CT_CUR=i;renderConti();toast(`${i+1}번 컷 SD 설정을 프리셋·공통 세팅 값으로 돌렸어요`);return}
     const tr=t.closest('[data-sdtipreset]');if(tr){const i=+tr.dataset.sdtipreset;setSdEdit(i,'sdcnw',null);setSdEdit(i,'sddn',null);CT_CUR=i;renderConti();toast(`${i+1}번 컷을 프리셋 값으로 돌렸어요`);return}

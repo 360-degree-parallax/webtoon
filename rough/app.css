@@ -1677,3 +1677,6 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .sd-row.var .sd-rb{background:var(--tb);color:#fff}
 #conti .sd-rv{color:var(--tg7);word-break:break-word;white-space:pre-wrap}
 #conti .sd-rv i{color:var(--tg5);font-style:normal}
+/* §187 SD 진행바 멈추기 */
+#conti .dw-pbar .dw-pstop{margin-left:8px;font-size:12px;color:var(--tg5)}
+#conti .dw-pbar .dw-pstop:hover{color:#e5484d}
