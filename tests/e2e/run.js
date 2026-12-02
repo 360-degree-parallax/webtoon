@@ -195,7 +195,7 @@ test('러프 원고 불러오기: 덩어리 나눔 → 분석 → 새 씬 → �
   assert(/이 컷의 러프/.test(gp) && /그라데이션: 이 컷 아래쪽/.test(gp) && /작가 메모: 강조 컷/.test(gp), 'GPT 프롬프트에 러프 그림·메모·그라데이션');
   assert(await ev(() => !!document.querySelector('#conti .ccard:nth-of-type(2) a[download*="러프"]') && !!document.querySelector('#conti img.ct-rough')), '콘티에 러프 그림·저장 링크');
 });
-test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD 프롬프트(기본 프롬프트에 자세 끼우기) → 컷 그림', async ({p, ev}) => {
+test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 · 기본 프롬프트에 자세 끼우기) → 컷 그림', async ({p, ev}) => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const name = Buffer.from('image_0.png'), crc = (b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xFFFFFFFF; for (const v of b) x = t[(x ^ v) & 0xFF] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; })(png);
   const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(png.length, 18); lh.writeUInt32LE(png.length, 22); lh.writeUInt16LE(name.length, 26);
@@ -209,17 +209,14 @@ test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD
   await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}\n@준 "누구?"', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; showView('layout'); });
   await p.click('#conti [data-cttab="draw"]'); await p.waitForSelector('#conti .dcard');
   assert(await ev(() => CT_TAB === 'draw' && localStorage.getItem('rough-ct-tab') === 'draw' && document.querySelectorAll('#conti .dcard').length === 2), '그림 작업 탭 · 기억');
-  assert(await ev(() => !document.querySelector('#conti [data-dwdraft="0"]') && !!document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|sketch"]')), '스케치 칸 · 초안 칸도 직접 넣는 칸(§175) · 스케치 전에는 「초안 만들기」 없음');
-  assert(await ev(() => { const c = document.querySelector('#conti .dcard[data-ct="0"]'); return c.querySelector('[data-dslot="0|sketch"]').classList.contains('dw-next') && !c.querySelector('.dw-slot:nth-child(2) .dw-drop').classList.contains('dw-next') && /GPT 초안/.test(c.querySelector('.dw-slot:nth-child(2)').textContent) && /「초안 만들기」/.test(c.querySelector('.dw-slot:nth-child(2)').textContent); }), '스케치 칸이 비어 있고 다음 단계로 표시 · 초안 칸 이름 「GPT 초안」 · 「초안 만들기」 안내');
+  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|sketch"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !document.querySelector('#conti [data-dwdraft],#conti [data-dwall],#conti .dw-nadj,#conti [data-dwstr]') && document.querySelectorAll('#conti .dcard[data-ct="0"] .dw-slot').length === 2), '① 스케치 · ③ SD 마감 두 칸만(§192 GPT 초안 없음)');
+  assert(await ev(() => document.querySelector('#conti .dcard[data-ct="0"] [data-dslot="0|sketch"]').classList.contains('dw-next')), '스케치 칸이 비어 있고 다음 단계로 표시');
   await ev(() => { const sid = SCENES[SCUR].id; IMG.rough[roughId(sid, 1)] = { id: roughId(sid, 1), kind: 'rough', idx: 1, src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' }; renderConti(); });
   assert(await ev(() => !IMG.sketch[sketchId(SCENES[SCUR].id, 1)] && !!document.querySelector('#conti [data-dwrough="1"]')), '러프 그림이 있어도 스케치는 비어 있고 「러프 그림 쓰기」만');
   await ev(() => { delete IMG.rough[roughId(SCENES[SCUR].id, 1)]; renderConti(); });
   await ev(async () => { const c = document.createElement('canvas'); c.width = 60; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 60, 80); g.strokeRect(10, 10, 40, 60); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 's.png', { type: 'image/png' }), '0|sketch'); });
   await p.waitForTimeout(700);
-  assert(sent.length === 0 && await ev(() => !IMG.draft[draftId(SCENES[SCUR].id, 0)] && !window._dcalls && !!document.querySelector('#conti [data-dwdraft="0"]')), '스케치를 넣어도 NovelAI·Claude를 자동으로 부르지 않음(§177) · 「초안 만들기」만 생김');
-  await p.click('#conti [data-dwdraft="0"]');
-  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)], null, { timeout: 8000 }); await p.waitForTimeout(200);
-  assert(await ev(() => !!IMG.sketch[sketchId(SCENES[SCUR].id, 0)] && document.querySelector('#conti .dcard[data-ct="0"] .dw-fin').classList.contains('dw-next') && /다시 만들기/.test(document.querySelector('#conti [data-dwdraft="0"]').textContent)), '「초안 만들기」를 누르면 초안 → 다음 단계는 SD 마감');
+  assert(sent.length === 0 && await ev(() => !IMG.draft[draftId(SCENES[SCUR].id, 0)] && !window._dcalls && document.querySelector('#conti .dcard[data-ct="0"] .dw-fin').classList.contains('dw-next') && refMode(0) === 'sketch'), '스케치를 넣으면 NovelAI·Claude 없이 다음 단계는 SD 마감');
   // 캐릭터 SD 기본 프롬프트: 서 있는 기본 → 앉은 컷으로 바꿔 끼움
   await p.fill('#conti [data-sdbase="준"][data-f="pos"]', '<lora:x:0.6> 1girl, solo, brown hair, tall, long legs, standing, relaxed posture, looking at viewer, light smile, white background, simple background,\nBREAK\nmaid, black dress, barefoot, visible ankles');
   await p.fill('#conti [data-sdbase="준"][data-f="neg"]', 'lowres, cropped, (head out of frame:1.3), sitting');
@@ -234,8 +231,8 @@ test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD
   assert(pre.a0 === 'upper' && pre.a1 === 'still' && pre.chips === 10, `프리셋 추천: 중경 단순 → ② · 인물 없음 → ⑨ (${pre.a0}, ${pre.a1})`);
   assert(/\nNegative prompt: .+\nSteps: 28, Sampler: Euler a, Schedule type: SGM Uniform, CFG scale: 5\.5, Size: \d+x\d+, Denoising strength: 0\.3, Hires upscale: 1\.2, Hires upscaler: R-ESRGAN 4x\+ Anime6B, ControlNet 0: "Module: lineart_anime, Model: cwd_controllnet_v2, Weight: 0\.55, .*Guidance End: 0\.45/.test(pre.info) && /<lora:checkpoint-e22_s286:0\.6>/.test(pre.info) && !/ADetailer model/.test(pre.info), '② 설정 통째로: txt2img·Hires·ControlNet 0.55/0~0.45·LoRA·ADetailer 끔');
   // §190 크게 보기: 단계(←→) · 컷(↑↓)
-  const vw = await ev(async () => { const mk = c => { const v = document.createElement('canvas'); v.width = 40; v.height = 60; const g = v.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 40, 60); return { src: v.toDataURL() }; }; const sid = SCENES[SCUR].id, ks = [sketchId(sid, 1), draftId(sid, 1)]; const s0 = IMG.sketch[ks[0]], d0 = IMG.draft[ks[1]]; IMG.sketch[ks[0]] = s0 || mk('#fde'); IMG.draft[ks[1]] = d0 || mk('#def'); renderConti(); const L = dwViewList(); document.querySelector('#conti .dw-zbtn[data-dwview="1|sketch"]').click(); const d = document.getElementById('dwview'), r = { open: d.open, a: JSON.stringify(DWV), L: L.length }; d.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); r.b = JSON.stringify(DWV); r.img = !!d.querySelector('.dwv-stage img'); d.close(); if (!s0) delete IMG.sketch[ks[0]]; if (!d0) delete IMG.draft[ks[1]]; renderConti(); return r; });
-  assert(vw.open && vw.a === '{"i":1,"k":"sketch"}' && vw.b === '{"i":1,"k":"draft"}' && vw.img, '크게 보기: 컷 그림 → → 다음 단계 ' + JSON.stringify(vw));  // §191 콘티 인페인트: 마스크 부분만 · 원본 크기 그대로 · 콘티(③)에 넣기
+  const vw = await ev(async () => { const mk = c => { const v = document.createElement('canvas'); v.width = 40; v.height = 60; const g = v.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 40, 60); return { src: v.toDataURL() }; }; const sid = SCENES[SCUR].id, ks = sketchId(sid, 1); const s0 = IMG.sketch[ks]; IMG.sketch[ks] = s0 || mk('#fde'); renderConti(); const L = dwViewList(); document.querySelector('#conti .dw-zbtn[data-dwview="1|sketch"]').click(); const d = document.getElementById('dwview'), r = { open: d.open, a: JSON.stringify(DWV), L: L.length, tabs: d.querySelectorAll('.dwv-tabs button').length }; d.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); r.b = JSON.stringify(DWV); r.img = !!d.querySelector('.dwv-stage img'); d.close(); if (!s0) delete IMG.sketch[ks]; renderConti(); return r; });
+  assert(vw.open && vw.a === '{"i":1,"k":"sketch"}' && vw.b === '{"i":0,"k":"sketch"}' && vw.img && vw.tabs === 2, '크게 보기: ① · ③ 두 단계 · ← 이전 컷 ' + JSON.stringify(vw));  // §191 콘티 인페인트: 마스크 부분만 · 원본 크기 그대로 · 콘티(③)에 넣기
   const ip = await ev(async () => { const v = document.createElement('canvas'); v.width = 600; v.height = 840; const g = v.getContext('2d'); g.fillStyle = '#cde'; g.fillRect(0, 0, 600, 840); const f = await new Promise(ok => v.toBlob(b => ok(new File([b], 'c.png', { type: 'image/png' })), 'image/png')); f.naiOrig = { w: 600, h: 840 }; await attachCut(f, 1);
     const api = SDCOM.api, st = SD_CONN.state, old = sdApi; let req = null; SDCOM.api = 'http://mock'; SD_CONN.state = 'ok';
     sdApi = async (path, body) => { if (path === '/sdapi/v1/img2img') { req = body; const c = document.createElement('canvas'); c.width = body.width; c.height = body.height; const x = c.getContext('2d'); x.fillStyle = '#f80'; x.fillRect(0, 0, c.width, c.height); return { images: [c.toDataURL().split(',')[1]] }; } return { completed: true }; };
@@ -247,44 +244,21 @@ test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD
   assert(lv.box && lv.w === 0.85 && lv.on === 'true' && lv.ad.on && lv.ad.dn === 0.3, '세기: ControlNet 높음 0.85 · ADetailer 낮음 0.3(켬) ' + JSON.stringify(lv));
   await p.click('#conti .dcard[data-ct="0"] [data-dwsdp="0"][data-v="body"]'); await p.waitForTimeout(200);
   const b3 = await ev(() => { const x = naiCuts()[0]; return { id: sdpOf(x).id, info: sdInfo(x, sdpOf(x)), pressed: document.querySelector('#conti [data-dwsdp="0"][data-v="body"]').getAttribute('aria-pressed') }; });
-  assert(b3.id === 'body' && b3.pressed === 'true' && /Denoising strength: 0\.6,/.test(b3.info) && !/Hires/.test(b3.info) && /Weight: 0\.8,.*Guidance End: 0\.6/.test(b3.info) && /ADetailer model: face_yolov8n\.pt, ADetailer prompt: "1girl, face, .*brown hair/.test(b3.info) && /ADetailer denoising strength: 0\.4/.test(b3.info), '③ 고르면 img2img 0.6 · ControlNet 0.8 · ADetailer 켬(얼굴 태그)');
+  assert(b3.id === 'body' && b3.pressed === 'true' && /Hires upscale/.test(b3.info) && !/Denoising strength: 0\.6,/.test(b3.info) && /Weight: 0\.8,.*Guidance End: 0\.6/.test(b3.info) && /ADetailer model: face_yolov8n\.pt, ADetailer prompt: "1girl, face, .*brown hair/.test(b3.info) && /ADetailer denoising strength: 0\.4/.test(b3.info), '③ 고르면 선화 스케치라 txt2img + ControlNet 0.8 · ADetailer 켬(§192)');
+  const b3r = await ev(() => { setSdEdit(0, 'dwref', 'ref'); const x = naiCuts()[0], P = sdpOf(x), r = { tab: P.tab, info: sdInfo(x, P) }; setSdEdit(0, 'dwref', null); return r; });
+  assert(b3r.tab === 'img2img' && /Denoising strength: 0\.6,/.test(b3r.info) && !/Hires/.test(b3r.info), '① 레퍼런스면 ③은 img2img 0.6(바탕 그림)');
   const inp = await ev(() => sdInfo(naiCuts()[0], SDP_BY.faceinp));
   assert(/Size: 768x768, Denoising strength: 0\.5, Mask blur: 12, Inpaint area: Only masked, Masked area padding: 96, Masked content: original/.test(inp), '④ 얼굴 인페인트 값');
   await p.click('#conti [data-dwsdp="0"][data-v=""]').catch(() => {}); await ev(() => { setSdp(0, ''); renderConti(); });
-  const q = sent[0];
-  const inf = await ev(() => ({ calls: window._dcalls, gens: window._dpl.cuts.map(c => c.gen), st: drawAiState().why, sd1: sdBuild(naiCuts()[1]).pos, sk: window._dsk }));
-  assert(inf.calls === 1 && inf.gens.every(g => g === 'nai') && inf.st === 'ok' && /AI draft base, 2/.test(inf.sd1) && JSON.stringify(inf.sk) === '["1:image/jpeg:true"]', 'NovelAI 초안 전에 Claude 추론 한 번(모든 컷 NovelAI 방식) → SD는 그 결과를 가공만 ' + JSON.stringify(inf).slice(0, 200));
-  assert(/AI draft base, 1/.test(q.input), 'NovelAI 초안 프롬프트 = Claude 추론 결과');
-  assert(q.action === 'img2img' && q.parameters.image.length > 50 && Math.abs(q.parameters.strength - 0.7) < 1e-9 && q.parameters.width % 64 === 0 && !/negative space/.test(q.input), 'NovelAI 초안 = 스케치 img2img(세기 0.7, 말풍선 자리 없음)');
-  await ev(async () => { await drawAttach(new File([await (await fetch(IMG.sketch[sketchId(SCENES[SCUR].id, 0)].src)).blob()], 's2.png', { type: 'image/png' }), '1|sketch'); });
-  await p.click('#conti [data-dwdraft="1"]');
-  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 1)], null, { timeout: 8000 });
-  const two = await ev(() => ({ calls: window._dcalls, only: window._donly, sk: window._dsk, st: drawAiState().why }));
-  assert(two.calls === 2 && JSON.stringify(two.only) === '[2]' && JSON.stringify(two.sk) === '["2:image/jpeg"]' && two.st === 'ok' && /AI sketch base, 2/.test(sent[sent.length - 1].input), '새 스케치 컷만 Claude가 스케치를 읽어 다시 뽑음 ' + JSON.stringify(two));
-  await p.waitForTimeout(300); await p.click('#conti [data-dwdraft="0"]'); await p.waitForTimeout(600);
-  assert(await ev(() => window._dcalls === 2), '다시 만들기는 추론 없이(스케치가 그대로면)');
-  // 색이 있는 초안(레퍼런스) → 그림을 강하게: Claude에 레퍼런스로 · img2img 세기 낮게(0.35)
-  const nSent = sent.length;
+  // 색이 있는 그림 → ① 레퍼런스(바탕 그림 · img2img) · 스케치/레퍼런스 버튼
   await ev(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 1200; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 600, 1200); gr.addColorStop(0, '#9ad'); gr.addColorStop(0.5, '#c9e'); gr.addColorStop(1, '#7c6'); g.fillStyle = gr; g.fillRect(0, 0, 600, 1200); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 'ref.png', { type: 'image/png' }), '0|sketch'); });
-  await p.waitForTimeout(300); await p.click('#conti [data-dwdraft="0"]');
-  for (let k = 0; k < 80 && sent.length <= nSent; k++) await p.waitForTimeout(100); await p.waitForTimeout(400);
-  const rf = await ev(() => ({ color: IMG.sketch[sketchId(SCENES[SCUR].id, 0)].color, mode: refMode(0), sk: window._dsk, label: document.querySelector('#conti .dcard[data-ct="0"] .dw-slot .dw-cap b').textContent, on: document.querySelector('#conti [data-dwref="0"][data-v="ref"]').getAttribute('aria-pressed') }));
-  assert(sent.length > nSent && Math.abs(sent[sent.length - 1].parameters.strength - 0.35) < 1e-9 && rf.color === true && rf.mode === 'ref' && JSON.stringify(rf.sk) === '["1:image/jpeg:ref"]' && rf.label === '① 레퍼런스' && rf.on === 'true' && Math.abs(sent[sent.length - 1].parameters.width / sent[sent.length - 1].parameters.height - 0.5) < 0.06, '색이 있는 초안 → 레퍼런스(Claude에 레퍼런스로 · img2img 0.35 · 레퍼런스 비율) ' + JSON.stringify(rf));
-  const n2 = sent.length; await p.click('#conti [data-dwref="0"][data-v="sketch"]'); await p.waitForTimeout(300);
-  assert(sent.length === n2 && await ev(() => document.querySelector('#conti [data-dwdraft="0"]').classList.contains('dw-go')), '스케치/레퍼런스를 바꿔도 자동으로 다시 만들지 않음 · 「다시 만들기」 강조');
-  await p.click('#conti [data-dwdraft="0"]'); for (let k = 0; k < 80 && sent.length <= n2; k++) await p.waitForTimeout(100);
-  assert(sent.length > n2 && Math.abs(sent[sent.length - 1].parameters.strength - 0.7) < 1e-9 && await ev(() => refMode(0) === 'sketch' && JSON.stringify(window._dsk) === '["1:image/jpeg"]'), '스케치로 바꾸면 Claude가 스케치로 다시 읽고 세기 0.7');
-  await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
-  assert(await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)], c = cutImg(SCUR, 0, state.panels[0]); return d.orig instanceof Blob && Math.max(d.ow, d.oh) === 1408 && c.orig instanceof Blob && c.ow === d.ow && !!document.querySelector('#conti [data-origdl="draft"]') && !!document.querySelector('#conti [data-origdl="cut"]'); }), 'NovelAI 초안 원본 보관(긴 쪽 1408) → 컷 그림으로 써도 원본 유지 · 원본 받기');
-  // NovelAI 업스케일 2배: 원본을 정확히 2배로(초안) → 버튼 사라지고 원본 받기 크기 2배
-  const upReq = [];
-  await p.route('https://api.novelai.net/**', route => { const r = route.request(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
-    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); upReq.push([new URL(r.url()).pathname, JSON.parse(r.postData())]); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); });
-  const up0 = await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)]; return [d.ow, d.oh]; });
-  await ev(() => document.querySelector(`#conti [data-naiup="draft"][data-k="${draftId(SCENES[SCUR].id, 0)}"]`).click());
-  await p.waitForFunction(() => IMG.draft[draftId(SCENES[SCUR].id, 0)].up === 2, null, { timeout: 8000 }); await p.waitForTimeout(300);
-  const up1 = await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)]; return { ow: d.ow, oh: d.oh, btn: !!document.querySelector(`#conti [data-naiup="draft"][data-k="${draftId(SCENES[SCUR].id, 0)}"]`), blob: d.orig instanceof Blob }; });
-  assert(upReq.length === 1 && upReq[0][0] === '/ai/upscale' && upReq[0][1].scale === 2 && upReq[0][1].image.length > 20 && up1.ow === upReq[0][1].width * 2 && up1.oh === upReq[0][1].height * 2 && up1.blob && !up1.btn, 'NovelAI 2배 키우기(업스케일) → 원본 2배 · 버튼 사라짐 ' + JSON.stringify({ up0, up1, req: upReq[0] && { ...upReq[0][1], image: 'x' } }));
+  await p.waitForTimeout(300);
+  const rf = await ev(() => ({ color: IMG.sketch[sketchId(SCENES[SCUR].id, 0)].color, mode: refMode(0), label: document.querySelector('#conti .dcard[data-ct="0"] .dw-slot .dw-cap b').textContent, on: document.querySelector('#conti [data-dwref="0"][data-v="ref"]').getAttribute('aria-pressed'), body: (setSdp(0, 'body'), sdpOf(naiCuts()[0]).tab) }));
+  await ev(() => { setSdp(0, ''); renderConti(); });
+  assert(sent.length === 0 && rf.color === true && rf.mode === 'ref' && rf.label === '① 레퍼런스' && rf.on === 'true' && rf.body === 'img2img', '색이 있는 그림 → 레퍼런스 · ③은 img2img ' + JSON.stringify(rf));
+  await p.click('#conti [data-dwref="0"][data-v="sketch"]'); await p.waitForTimeout(200);
+  assert(await ev(() => refMode(0) === 'sketch' && (setSdp(0, 'body'), sdpOf(naiCuts()[0]).tab) === 'txt2img'), '스케치로 바꾸면 txt2img + ControlNet');
+  await ev(() => { setSdEdit(0, 'dwref', null); setSdp(0, ''); renderConti(); });
   // SD WebUI API: 연결 확인 → SD로 생성(txt2img 방식 A: 초벌 = ControlNet 이미지, Hires) → ③에 원본 PNG
   const sdReq = [];
   await p.route('http://sd.test:7860/**', route => { const r = route.request(), u = new URL(r.url()), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
@@ -353,15 +327,10 @@ test('콘티 그림 작업 탭: 스케치 → GPT 초안(NovelAI img2img) → SD
   await ev(() => { DW_OPEN.add('dict'); renderConti(); }); await p.click('#conti [data-sddt="ban"]'); await p.fill('#conti [data-sddq]', 'talking'); await p.waitForTimeout(600);
   assert(await ev(() => { const r = document.querySelectorAll('#conti .dw-dtbl tbody tr'); return r.length === 1 && /말풍선/.test(r[0].textContent) && document.activeElement.matches('[data-sddq]'); }), 'SD 사전: 탭 · 검색(입력 중 포커스 유지)');
   assert(await ev(() => SD_DB.dict.length > 150 && Object.keys(SD_DB.kit.eunhwi.expr).length === 8), 'DB 내용');
-  // NovelAI 초안 조절: 블록 외형 → NovelAI 문법(LoRA 없음 · 1.2::태그::) · 톤 · 컷 세기
-  const na = await ev(() => { const x = naiCuts()[1]; setSdEdit(1, 'naistr', 0.25); const o = draftOpts(naiCuts()[1]); return { p: o.prompt, c: (o.chars[0] || {}).prompt || '', n: o.negative, st: o.strength }; });
-  assert(/1\.2::short hair::/.test(na.c) && /1\.2::yellow eyes::/.test(na.c) && !/<lora|soft lining|\(short hair/.test(na.c + na.p) && Math.abs(na.st - 0.25) < 1e-9, 'NovelAI 초안 조절: 블록 외형 NovelAI 문법 · 컷 세기 ' + JSON.stringify(na).slice(0, 300));
-  await ev(() => { setSdEdit(1, 'naistr', null); renderConti(); });
-  assert(await ev(() => !!document.querySelector('#conti [data-naistrc="1"]') && !!document.querySelector('#conti [data-sdopt="1"][data-f="naiexpr"]')), 'NovelAI 초안 조절 칸(표정·톤·세기)');
   // 그림 작업에서도 컷 수정(샷·앵글·감정·길이·칸 높이)
   await p.click('#conti .dcard[data-ct="0"] [data-ctedit="0"]'); await p.waitForSelector('#conti .dcard[data-ct="0"] .ct-edit');
   await p.selectOption('#conti .dcard[data-ct="0"] .ct-edit select[data-ctf="shot"]', '전경'); await p.waitForTimeout(300);
-  assert(await ev(() => state.panels[0].shot === '전경' && /\{[^}]*전경/.test(CUTS[0]) && !!document.querySelector('#conti .dcard[data-ct="0"] [data-dwregen="0"]') && !document.querySelector('#conti .dcard [data-ctregen]')), '그림 작업에서 컷 샷 고치기 → 씬 글에 반영 · 이 컷 다시 읽기 버튼');
+  assert(await ev(() => state.panels[0].shot === '전경' && /\{[^}]*전경/.test(CUTS[0]) && !document.querySelector('#conti .dcard [data-dwregen]') && !document.querySelector('#conti .dcard [data-ctregen]')), '그림 작업에서 컷 샷 고치기 → 씬 글에 반영 · 초안 다시 만들기 버튼 없음');
   await ev(() => { CT_EDIT.clear(); });
   await ev(() => { delete SDBASE['준']; saveSdBase(); DW_DQ = ''; });
   await p.click('#conti [data-cttab="prompt"]'); await p.waitForTimeout(300);

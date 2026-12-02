@@ -1548,7 +1548,7 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .ct-tabs button{border:0;background:transparent;padding:8px 14px;font:600 14px var(--font);color:var(--t3);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
 #conti .ct-tabs button[aria-selected="true"]{color:var(--t1);border-bottom-color:var(--accent-ink,#333)}
 /* 그림 작업 카드 — 프롬프트 탭과 같은 토스 톤(회색 바탕 · 흰 카드 · 연파랑 알약) */
-#conti .dcard .dw-imgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
+#conti .dcard .dw-imgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 20px}
 #conti .dw-slot{display:flex;flex-direction:column;gap:8px;min-width:0}
 #conti .dw-drop.drop{width:100%;height:auto;max-height:420px;display:flex;align-items:center;justify-content:center;border:0;border-radius:16px;overflow:hidden;cursor:pointer;background:var(--tg1);box-shadow:none}
 #conti .dw-drop.drop:hover,#conti .dw-drop.drop.over{background:var(--tg2)}#conti .dw-drop.has{background:#fff}
