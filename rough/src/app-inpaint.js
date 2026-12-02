@@ -12,7 +12,7 @@ const inpCuts=()=>naiCuts().filter(x=>inpSrcOf(x.i));
 function inpLoadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('그림을 읽지 못했어요'));im.src=src instanceof Blob?URL.createObjectURL(src):src})}
 // 컷 고르기 — 마스크·후보는 컷마다 새로
 async function inpPick(i){if(INP.busy)return;const s=inpSrcOf(i);if(!s)return;CT_CUR=i;
-  Object.assign(INP,{i,src:s,img:null,strokes:[],redo:[],res:[],pick:-1,prev:null,prevAt:null,sent:null,to:null,prompt:null,neg:null,cmp:false});renderConti();
+  Object.assign(INP,{i,src:s,img:null,strokes:[],redo:[],res:[],pick:-1,lastMask:null,prev:null,prevAt:null,sent:null,to:null,prompt:null,neg:null,cmp:false});renderConti();
   try{const im=await inpLoadImg(s.rec.orig instanceof Blob?s.rec.orig:s.rec.src);if(INP.i!==i)return;INP.img=im;INP.w=im.naturalWidth;INP.h=im.naturalHeight;
     const m=document.createElement('canvas');m.width=INP.w;m.height=INP.h;INP.mask=m;INP.size=Math.max(8,Math.round(Math.min(INP.w,INP.h)/24));renderConti()}catch(e){toast(e.message)}}
 function inpView(L){const C=inpCuts();
@@ -32,7 +32,7 @@ function inpView(L){const C=inpCuts();
       <div class="inp-canvasw"><div class="inp-tools" role="toolbar" aria-label="마스크 도구">
           <span class="inp-seg" role="radiogroup" aria-label="붓"><button type="button" role="radio" data-inptool="brush" aria-checked="${INP.tool==='brush'}" title="칠하기 (B)">붓</button><button type="button" role="radio" data-inptool="erase" aria-checked="${INP.tool==='erase'}" title="지우기 (E)">지우개</button></span>
           <label class="inp-size"><span>크기</span><input type="range" min="2" max="${Math.max(60,Math.round(Math.min(INP.w,INP.h)/4)||300)}" value="${INP.size}" data-inpsize aria-label="붓 크기(원본 픽셀)"><b>${INP.size}</b></label>
-          <button type="button" class="tpill" data-inpundo${INP.strokes.length?'':' disabled'} title="되돌리기 (Ctrl+Z)">되돌리기</button><button type="button" class="tpill" data-inpredo${INP.redo.length?'':' disabled'} title="다시 (Ctrl+Shift+Z)">다시</button><button type="button" class="tpill" data-inpclear${INP.strokes.length?'':' disabled'}>마스크 지우기</button>
+          <button type="button" class="tpill" data-inpundo${INP.strokes.length?'':' disabled'} title="되돌리기 (Ctrl+Z)">되돌리기</button><button type="button" class="tpill" data-inpredo${INP.redo.length?'':' disabled'} title="다시 (Ctrl+Shift+Z)">다시</button><button type="button" class="tpill" data-inpclear${INP.strokes.length?'':' disabled'}>마스크 지우기</button>${INP.lastMask&&INP.lastMask.length?`<button type="button" class="tpill" data-inprestore title="방금 인페인트한 마스크를 다시 칠해요">마스크 되살리기</button>`:''}
           <label class="inp-chk"><input type="checkbox" data-inpshow${INP.show?' checked':''}> 마스크 보기</label>
           ${INP.res.length?`<button type="button" class="tpill" data-inpcmp aria-pressed="${INP.cmp}" title="누르고 있는 동안 원본">원본과 비교</button>`:''}</div>
         <div class="inp-stage" data-inpstage style="aspect-ratio:${INP.w||3}/${INP.h||4};width:min(100%,calc(78vh*${INP.w||3}/${INP.h||4}))">${INP.img?'':'<i class="dw-spin" aria-hidden="true"></i>'}</div>
@@ -83,7 +83,7 @@ async function inpGo(){if(INP.busy||!INP.img)return;const{c,box}=inpMaskBW();if(
     inpainting_mask_invert:0,resize_mode:0,send_images:true,save_images:false,force_task_id:tid,alwayson_scripts:{}};
   INP.busy=true;INP.tid=tid;INP.prog='보내는 중';INP.t0=Date.now();renderConti();const poll=setInterval(inpPoll,1000);
   try{const r=await sdApi('/sdapi/v1/img2img',pl);const b=(r.images||[])[0];if(!b)throw new Error('WebUI가 그림을 돌려주지 않았어요');
-    const im=await inpLoadImg('data:image/png;base64,'+b),out=await inpCompose(base,im);INP.res.push({...out,dn:INP.dn});INP.pick=INP.res.length-1;toast(`인페인트 결과 ${INP.res.length} · ${INP.w}×${INP.h} 그대로`)}
+    const im=await inpLoadImg('data:image/png;base64,'+b),out=await inpCompose(base,im);INP.res.push({...out,dn:INP.dn});INP.pick=INP.res.length-1;INP.lastMask=INP.strokes.slice();INP.strokes=[];INP.redo=[];inpRedrawMask();toast(`인페인트 결과 ${INP.res.length} · ${INP.w}×${INP.h} 그대로 · 칠한 곳만 바뀌었어요 · 마스크는 풀었어요(「마스크 되살리기」로 다시)`,3200)}  // §196 끝나면 마스크 풀기(결과는 이미 합성됨)
   catch(e){toast(INP.stop?'인페인트를 멈췄어요':e.message,4500)}finally{clearInterval(poll);INP.busy=false;INP.stop=false;INP.prog='';renderConti()}}
 // 받은 그림을 원본 크기로 맞추고 마스크 밖은 바탕(원본) 픽셀 그대로 — 가장자리만 마스크 흐림만큼 섞음
 async function inpCompose(base,im){const W=INP.w,H=INP.h,o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');g.drawImage(base,0,0,W,H);
@@ -104,6 +104,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest
   const tl=t.closest('[data-inptool]');if(tl){INP.tool=tl.dataset.inptool;document.querySelectorAll('#conti [data-inptool]').forEach(b=>b.setAttribute('aria-checked',b===tl));return}
   if(t.closest('[data-inpundo]')){const s=INP.strokes.pop();if(s)INP.redo.push(s);inpRedrawMask();inpPaint();inpToolsSync();return}
   if(t.closest('[data-inpredo]')){const s=INP.redo.pop();if(s)INP.strokes.push(s);inpRedrawMask();inpPaint();inpToolsSync();return}
+  if(t.closest('[data-inprestore]')){INP.strokes=[...INP.strokes,...(INP.lastMask||[])];INP.redo=[];inpRedrawMask();inpPaint();inpToolsSync();return}
   if(t.closest('[data-inpclear]')){INP.redo=INP.strokes.slice();INP.strokes=[];inpRedrawMask();inpPaint();inpToolsSync();return}
   const q=t.closest('[data-inpq]');if(q){const x=naiCuts().find(z=>z.i===INP.i),K=x&&kitOf(x.o.who||(x.o.layerCast||[])[0]?.name||''),k=q.dataset.inpq;INP.prompt=k==='cut'?sdFin(x,sdpOf(x)).pos:K?.inpaint?.[k]||'';renderConti();return}
   const d=t.closest('[data-inpdn]');if(d){INP.dn=+d.dataset.inpdn;renderConti();return}
