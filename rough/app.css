@@ -1622,3 +1622,5 @@ body.rimp-on .toast{z-index:2147483600}
 @media(max-width:640px){#conti .dcard .dw-imgs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:68%;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}#conti .dcard .dw-imgs::-webkit-scrollbar{display:none}#conti .dw-slot{scroll-snap-align:start}
   #conti .dw-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}#conti .dw-chips::-webkit-scrollbar{display:none}#conti .dw-chips>*{flex-shrink:0}#conti .dw-cap{font-size:12.5px}#conti .dw-cap .tpill{height:30px;font-size:12px;padding:0 8px}#conti .dw-base{grid-template-columns:1fr}#conti .dw-base b{grid-row:auto}
   #conti .dw-fin{padding:16px 14px}#conti .dw-copy{width:100%}#conti .dw-copy .tpill{flex:1}#conti .dw-spec{grid-template-columns:repeat(3,minmax(0,1fr))}#conti .dw-spec dd{font-size:15px}#conti .dw-det>summary{padding:14px 16px}#conti .dw-detb{padding:0 16px 16px}}
+
+#conti .ct-orig{font-size:13px;white-space:nowrap}#conti .ct-orig small{color:var(--tg5);font-size:11.5px;margin-left:2px}

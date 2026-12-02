@@ -14,8 +14,8 @@
   const SAMPLER = { 'Euler Ancestral': 'k_euler_ancestral', Euler: 'k_euler', 'DPM++ 2M': 'k_dpmpp_2m', 'DPM++ 2S Ancestral': 'k_dpmpp_2s_ancestral', 'DPM++ SDE': 'k_dpmpp_sde' };
   const dedup = t => { const seen = new Set(); return String(t || '').split(',').map(x => x.trim()).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).join(', '); };
   const snap = v => Math.max(64, Math.round(v / 64) * 64);
-  // 크기: 64의 배수, 무료 범위(약 1024×1024 픽셀 수) 안으로 줄임
-  function size(w, h, max = 1024 * 1024) { let W = w || 832, H = h || 1216; const k = Math.min(1, Math.sqrt(max / (W * H))); return [snap(W * k), snap(H * k)]; }
+  // 크기: 비율은 그대로, 긴 쪽을 A.long(기본 1408 ≈ 1400)에 맞춘 64의 배수. 1024×1024 픽셀을 넘으면 Opus 무료가 아니라 Anlas가 듦
+  function size(w, h, long = A.long || 1408) { let W = w || 832, H = h || 1216; const k = long / Math.max(W, H); return [snap(W * k), snap(H * k)]; }
   // opts: { prompt, negative, chars:[{prompt, uc, x, y}], width, height, steps, scale, sampler, seed, quality, refs:[base64], refStrength, refFidelity, image(base64, img2img), strength }
   function payload(o) {
     const [width, height] = size(o.width, o.height);

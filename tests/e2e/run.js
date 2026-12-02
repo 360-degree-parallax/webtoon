@@ -127,8 +127,17 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   await p.fill('#naikin', 'pst-test'); await p.click('#naikeydlg [data-r=go]');
   await p.waitForFunction(() => !!IMG.char['준'], null, { timeout: 8000 });
   assert(sent.length === 1 && sent[0].auth === 'Bearer pst-test' && /character sheet/.test(sent[0].body.input) && sent[0].body.model === 'nai-diffusion-4-5-full', '시트 요청');
+  await ev(() => renderConti());
+  assert(await ev(() => IMG.char['준'].orig instanceof Blob && IMG.char['준'].oh === 1408 && !!document.querySelector('#conti [data-origdl="char"][data-k="준"]')), 'NovelAI 시트 원본 PNG 보관 · 원본 받기');
+  await ev(() => { window._dl = []; window._ac = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window._dl.push([this.download, this.href.slice(0, 5)]); }; });
+  await ev(() => document.querySelector('#conti [data-origdl="char"][data-k="준"]').click()); await p.waitForTimeout(200);
+  const dl = await ev(() => { HTMLAnchorElement.prototype.click = window._ac; return window._dl; });
+  assert(dl.length === 1 && /준-시트-960x1408\.png$/.test(dl[0][0]) && dl[0][1] === 'blob:', '원본 받기: 원본 PNG 파일 ' + JSON.stringify(dl));
   await p.click('#conti [data-ctgen="0"][data-v="nai"]'); await p.waitForTimeout(300);
-  assert(await ev(() => /무료/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '') && NAI_REF === false), '캐릭터 참고 기본 끔 → Opus 무료 표시');
+  assert(await ev(() => /Anlas/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '') && NAI_REF === false), '캐릭터 참고 기본 끔 · 긴 쪽 1408이라 Anlas 표시');
+  const sz = await ev(() => { const a = RoughNaiApi.size(896, 1088), b = RoughNaiApi.size(1009, 2048), c = RoughNaiApi.size(832, 1216); return [a, b, c]; });
+  assert(sz.every(([w, h]) => Math.max(w, h) === 1408 && w % 64 === 0 && h % 64 === 0) && Math.abs(sz[1][0] / sz[1][1] - 0.49) < 0.03, 'NovelAI 크기: 긴 쪽 1408(64 배수) · 비율 유지 ' + JSON.stringify(sz));
+
   await p.click('#conti [data-nairef]'); await p.waitForTimeout(300);
   assert(await ev(() => NAI_REF === true && /Anlas/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '')), '캐릭터 참고 켜면 Anlas 표시');
   await p.click('#conti [data-naigencut="0"]');
@@ -247,6 +256,7 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   const n2 = sent.length; await p.click('#conti [data-dwref="0"][data-v="sketch"]'); for (let k = 0; k < 80 && sent.length <= n2; k++) await p.waitForTimeout(100);
   assert(sent.length > n2 && Math.abs(sent[sent.length - 1].parameters.strength - 0.7) < 1e-9 && await ev(() => refMode(0) === 'sketch' && JSON.stringify(window._dsk) === '["1:image/jpeg"]'), '스케치로 바꾸면 Claude가 스케치로 다시 읽고 세기 0.7');
   await p.click('#conti [data-dwuse="0"]'); await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 5000 });
+  assert(await ev(() => { const d = IMG.draft[draftId(SCENES[SCUR].id, 0)], c = cutImg(SCUR, 0, state.panels[0]); return d.orig instanceof Blob && Math.max(d.ow, d.oh) === 1408 && c.orig instanceof Blob && c.ow === d.ow && !!document.querySelector('#conti [data-origdl="draft"]') && !!document.querySelector('#conti [data-origdl="cut"]'); }), 'NovelAI 초안 원본 보관(긴 쪽 1408) → 컷 그림으로 써도 원본 유지 · 원본 받기');
   // SD 작업 DB(sd-db.js): 은휘 블록 · 구도 블록 · 표정 블록 · 쓰지 말 태그 · 톤 · 정물 · 사전
   await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 턱을 괸다. {중경}', '@준 "들어와."\n@준이 웃는다. {클로즈업} {감정 기쁨}', '탁자 위의 찻잔. {디테일}'); compute(false); DW_OPEN.add('base'); renderConti(); });
   await p.waitForTimeout(200); await ev(() => { window._cf = window.confirm; window.confirm = () => true; }); await p.click('#conti [data-sdkit="준"]'); await ev(() => { window.confirm = window._cf; }); await p.waitForTimeout(300);

@@ -608,7 +608,7 @@ function renderSlots(){renderChars();renderSlotsLite()}
 async function attach(file,slot){if(!file||!file.type.startsWith('image/'))return;const im=await shrink(file);
   if(slot.kind==='lore'){const o={id:'lore:'+slot.key,kind:'loreimg',loreId:slot.key,...im};IMG.lore[slot.key]=o;idb.put(o);toast('설정 항목 이미지를 넣었어요');renderSlots();render();return}
   if(slot.kind==='world'){const o={id:'world:cover',kind:'worldimg',...im};IMG.world=o;idb.put(o);toast('세계관 대표 이미지를 넣었어요');renderSlots();render();return}
-  if(slot.kind==='char'){const o={id:'char:'+slot.key,kind:'char',name:slot.key,...im};IMG.char[slot.key]=o;idb.put(o);toast(`${slot.key} 캐릭터 이미지를 연결했어요`);if(typeof autoLibSoon==='function')autoLibSoon()}
+  if(slot.kind==='char'){const o={id:'char:'+slot.key,kind:'char',name:slot.key,...im};if(file.naiOrig){o.orig=file;o.ow=file.naiOrig.w;o.oh=file.naiOrig.h}IMG.char[slot.key]=o;idb.put(o);toast(`${slot.key} 캐릭터 이미지를 연결했어요`);if(typeof autoLibSoon==='function')autoLibSoon()}
   else{const id=slot.key==='__new'?'scene:'+Date.now():slot.key;const old=IMG.scene.find(r=>r.id===id);const o={id,kind:'scene',name:old?.name||file.name.replace(/\.[^.]+$/,'').slice(0,20)||`장면 ${IMG.scene.length+1}`,...im};
     if(old)Object.assign(old,o);else IMG.scene.push(o);idb.put(o);toast('장면 이미지를 넣었어요')}
   renderSlots();render()}
@@ -687,7 +687,12 @@ function remapCuts(si,mutate){const sc=SCENES[si];
 const moveMap=(n,f)=>Object.fromEntries([...Array(n).keys()].map(k=>[k,f(k)]));
 function cutCount(si,ps){return ps.filter((p,i)=>cutImg(si,i,p)).length}
 async function attachCut(file,i){if(!file||!file.type.startsWith('image/'))return;const p=state.panels[+i];if(!p)return;const im=await shrink(file,1380);
-  const o={id:cutId(SCENES[SCUR].id,+i),kind:'cutimg',scene:SCENES[SCUR].id,idx:+i,sig:p.key,src:im.src,w:im.w,h:im.h};IMG.cut[o.id]=o;await idb.put(o)}
+  const o={id:cutId(SCENES[SCUR].id,+i),kind:'cutimg',scene:SCENES[SCUR].id,idx:+i,sig:p.key,src:im.src,w:im.w,h:im.h};if(file.naiOrig){o.orig=file;o.ow=file.naiOrig.w;o.oh=file.naiOrig.h}IMG.cut[o.id]=o;await idb.put(o)}
+// NovelAI로 만든 그림은 원본(PNG, 긴 쪽 ≈1400)을 record.orig에 같이 둠 → 「원본 받기」
+const origBtn=(store,key,r)=>r&&r.orig instanceof Blob?`<button type="button" class="link ct-orig" data-origdl="${store}" data-k="${esc(key)}" title="NovelAI가 만든 원본 PNG${r.ow?` ${r.ow}×${r.oh}`:''}을 받아요">원본 받기${r.ow?` <small>${r.ow}×${r.oh}</small>`:''}</button>`:'';
+function origDownload(store,key){const r=(store==='char'?IMG.char:store==='draft'?IMG.draft:IMG.cut)[key];if(!r||!(r.orig instanceof Blob)){toast('원본이 없어요 · NovelAI로 만든 그림만 원본을 받을 수 있어요');return}
+  const u=URL.createObjectURL(r.orig),a=document.createElement('a');a.href=u;a.download=`${(SCENES[SCUR]?.title||'webtoon').replace(/[\\/:*?"<>|]+/g,'').slice(0,30)}-${store==='char'?key+'-시트':(r.idx!=null?`컷${r.idx+1}`:'컷')+(store==='draft'?'-초안':'')}-${r.ow||''}x${r.oh||''}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-origdl]');if(!b)return;e.preventDefault();e.stopPropagation();origDownload(b.dataset.origdl,b.dataset.k)},true);
 async function attachCuts(files,from){files=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   // 칸을 지정하면 그 컷부터 차례로 덮어쓰고, 지정하지 않으면 빈 컷만 앞에서부터 채운다
   const slots=from!=null?state.panels.map((_,k)=>k).filter(k=>k>=from):state.panels.map((p,k)=>cutImg(SCUR,k,p)?-1:k).filter(k=>k>=0);
