@@ -1604,7 +1604,7 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-fh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin:0 0 14px}
 #conti .dw-fh h4{margin:0;font-size:17px;font-weight:700;color:var(--tg9)}#conti .dw-pn{margin-left:6px;color:var(--tb)}
 #conti .dw-fh p{margin:4px 0 0;font-size:14px;color:var(--tg7)}
-#conti .dw-copy{display:flex;gap:8px}#conti .dw-copy .tpill{height:38px;white-space:nowrap}
+#conti .dw-copy{display:flex;gap:8px}#conti .dw-copy .tpill{height:38px;white-space:nowrap}#conti .dw-copy label.tpill{display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box}
 #conti .dw-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
 #conti .dw-chips.post>span{font-size:12.5px;font-weight:600;color:var(--tg5);margin-right:2px}
 #conti .dw-chip{height:34px;padding:0 12px;border:0;border-radius:17px;background:var(--tcard);color:var(--tg7);font:600 13.5px var(--font);cursor:pointer;white-space:nowrap}
