@@ -2798,7 +2798,7 @@ function ctGo(i,smooth=true){const L=state.panels.length;if(!L)return;i=Math.max
   document.addEventListener('keydown',e=>{if(VIEW!=='layout'||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t.closest&&t.closest('input,textarea,select,[contenteditable],dialog'))return;if(!$('#naidrawer')?.hidden)return;
     const k=e.key.toLowerCase(),vis=[...$('#conti').querySelectorAll('.ccard:not([hidden])')].map(c=>+c.dataset.ct);if(!vis.length)return;
     if(k==='j'||k==='k'){e.preventDefault();const p=vis.indexOf(CT_CUR);const n=p<0?(k==='j'?0:vis.length-1):Math.max(0,Math.min(vis.length-1,p+(k==='j'?1:-1)));ctGo(vis[n])}
-    else if(k==='c'){e.preventDefault();const i=CT_CUR>=0?CT_CUR:vis[0];$('#conti').querySelector(typeof CT_TAB!=='undefined'&&CT_TAB==='draw'?`[data-dwcopy="${i}"][data-k="all"]`:`[data-act="ncopyall"][data-i="${i}"]`)?.click()}})}
+    else if(k==='c'){e.preventDefault();const i=CT_CUR>=0?CT_CUR:vis[0];if(typeof CT_TAB!=='undefined'&&CT_TAB==='draw'){const x=naiCuts()[i];if(x){copyText(sdInfo(x,sdpOf(x)));toast(`${i+1}번 컷 SD 설정을 통째로 복사했어요(PNG Info 꼴) · WebUI 프롬프트 칸에 붙여 넣고 ↙`)}}else $('#conti').querySelector(`[data-act="ncopyall"][data-i="${i}"]`)?.click()}})}
 // C안 카드: 번호·장면 한 줄·썸네일과 [이미지 등록|교체] [프롬프트]. 프롬프트·생성 설정은 펼쳐서
 function naiCardC(p,i,o,im,blk){const S=o.settings,no=String(i+1).padStart(2,'0');
   const state=im?(im.stale?`<span class="tag warn">그림 등록 후 원고가 바뀜</span>`:''):'';
@@ -3505,7 +3505,7 @@ function sdAdAuto(x,P){const T=sdCutTags(x),s=[...T.act,...T.ang].join(', '),man
   return{on:false,why:''}}
 // 프리셋에 맞춘 최종 프롬프트 → {pos, neg, adPos, adNeg, note}
 function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',T=sdCutTags(x),F=sdFace(main),K=b.K,E=b.E,S=SDK().still;
-  const propNames=uniqTags(T.props.map(t=>sdName(t).split(/\s+/).slice(-1)[0]).filter(Boolean));let pos=withLoras(b.pos,who.length?undefined:false),neg=b.neg;const note=[...b.note],hits=[];
+  const propNames=uniqTags(T.props.map(t=>sdName(t).split(/\s+/).slice(-1)[0]).filter(Boolean));let pos=promptEditOf(x.i)?.sdpos!=null?b.pos:withLoras(b.pos,who.length?undefined:false),neg=b.neg;/* §205 직접 고친(PNG에서 가져온) 포지티브는 공통 LoRA를 더 붙이지 않음 */const note=[...b.note],hits=[];
   const tail=sdTags(SDCOM.adTail),exprTags=E?sdTags(E.pos):T.expr;
   if(P.id==='faceinp'){
     if(T.place.length)pos=uniqTags([...pos.split(/,\s*/).filter(t=>!/^(white background|simple background)$/.test(sdName(t))),...T.place]).join(', ');
@@ -3533,7 +3533,7 @@ function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name
   let adPos=K?.adPos?sdMapTags(K.adPos.replace(/\{구도\}/g,uniqTags([...comp,...angAd]).join(', ')).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')),t=>t):uniqTags([F.gender,'face',...comp,...angAd,...F.tags,...exprTags,...tail].filter(Boolean)).join(', ');
   const adNames=new Set(sdTags(adPos).map(sdName));
   const adNeg=uniqTags([...sdTags(K?.adNeg||SDCOM.adNeg),...propNames.map(t=>`(${t}:1.4)`)]).filter(t=>!adNames.has(sdName(t))).join(', ');
-  adPos=sdAdLora(adPos,pos);const e=promptEditOf(x.i);if(e?.sdad!=null)adPos=e.sdad;
+  const e=promptEditOf(x.i);if(e?.sdad!=null)adPos=e.sdad;adPos=sdAdLora(adPos,pos);  // §205 직접 고친 ADetailer 프롬프트에도 본 프롬프트 LoRA(없을 때만)
   return{pos,neg,adPos,adNeg,note,C:b.C,E,K,slots:b.slots,fixed:b.fixed}}
 // 크기: 컷에서 직접 정했으면(sdw·sdh, 64 배수) 그 값, 아니면 자동(인페인트 정사각 · 레퍼런스 비율 · 컷 비율)
 const sdSize=(x,P)=>{const w=sdEdit(x.i,'sdw'),h=sdEdit(x.i,'sdh');return w!=null&&h!=null?[+w,+h]:sdSizeAuto(x,P)};
@@ -3560,7 +3560,7 @@ const sdCopy=x=>{const s=sdBuild(x);return `${s.pos}\nNegative prompt: ${s.neg}`
 const sdCopyP=(x,P)=>{const f=sdFin(x,P);return `${f.pos}\nNegative prompt: ${f.neg}`};
 // 할 일(직접 해야 하는 것) — 은휘 작업 가이드 순서
 function sdTodo(x,P,ad){const d=P.id==='merge'?'③ 컷 그림':'① 레퍼런스',[w,h]=sdSize(x,P),C=SDCOM;
-  const paste=`「설정 통째로 복사」 → <b>${SD_TAB[P.tab]}</b> 프롬프트 칸에 붙여 넣고 <b>↙</b>`,adL=ad.on?'':'<b>ADetailer 끄기</b> 확인';
+  const paste=`<b>C</b> 키(설정 통째로 복사) → <b>${SD_TAB[P.tab]}</b> 프롬프트 칸에 붙여 넣고 <b>↙</b>`,adL=ad.on?'':'<b>ADetailer 끄기</b> 확인';
   if(P.tab==='txt2img')return[paste,`ControlNet 칸에 <b>${d}</b> 직접 올리기 (t2i는 꼭)`,`Enable · Pixel Perfect · ${esc(C.cnMod)} · ${esc(C.cnModel)} 확인 → 💥로 선화 확인`,`크기 ${w}×${h} (초벌 비율과 같게)`,adL,'생성 → 결과를 ③ SD 마감에 Ctrl+V'].filter(Boolean);
   if(P.id==='faceinp')return['Inpaint 탭에 <b>③ 방식 B 결과</b> 올리기','얼굴과 앞머리 안쪽만 마스크 — 목·옷깃·머리 윗선은 빼기(칠하면 머리 둘레에 밝은 원)',paste,'ControlNet Enable · 이미지 칸은 비워 두기','<b>ADetailer 끄기</b> · LoRA 이름 확인','생성 → ③ SD 마감에 Ctrl+V'];
   if(P.id==='eye')return['Inpaint 탭에 완성 그림 올리기','<b>한 눈씩</b> 마스크',paste,'ControlNet·ADetailer 끄기','생성 → ③ SD 마감에 Ctrl+V'];
@@ -3895,7 +3895,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     <label class="dw-comt"><span>ADetailer 2nd(손) 포지티브 <small>${esc(C.adModel2||'2nd 끔')} · 그림체 꼬리가 뒤에 붙어요</small></span><textarea rows="2" data-sdcom="adHand" spellcheck="false">${esc(C.adHand)}</textarea></label>
     <label class="dw-comt"><span>ADetailer 2nd(손) 네거티브</span><textarea rows="2" data-sdcom="adHandNeg" spellcheck="false">${esc(C.adHandNeg)}</textarea></label>
     <p class="dw-note">체크포인트·VAE는 붙여 넣기로 바꾸지 않아요(모델을 다시 불러와서) — WebUI에서 맞는지 눈으로 확인하세요. <button type="button" class="link" data-sdcomreset>기본값으로</button></p>`;
-  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 레퍼런스가 빈 컷에 차례로 들어가요">레퍼런스 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label><label class="link dw-bulk" title="WebUI에서 만든 PNG를 넣으면 생성 정보(PNG Info)를 읽어 툴 값과 비교하고, 그대로 세팅해요">PNG 정보로 세팅<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-sdmeta></label></div>${sdMetaView()}
+  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 레퍼런스가 빈 컷에 차례로 들어가요">레퍼런스 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label></div>
     <div class="ct-ratio"><label>컷 비율 기준 <select data-ratioref aria-label="컷 비율 기준">${ratioOptions()}</select></label><small>식자·대사는 그림에 넣지 않아요</small></div>
     ${sdBase()?`<p class="dw-ai${SD_CONN.state==='ok'?' ok':''}">SD WebUI: ${SD_CONN.state==='ok'?`<b>연결됨</b> · ${esc(SD_CONN.model||'')}`:SD_CONN.state==='err'?`<span class="ct-warn">${esc(SD_CONN.msg)}</span>`:SD_CONN.state==='busy'?'확인 중…':'연결 확인 전'} <button type="button" class="link" data-sdcheck>연결 확인</button>${SD_CONN.state==='ok'?` <button type="button" class="tpill" data-sdgenall${RUN_ALL.sd?' disabled':''}>모든 컷 SD 마감</button>`:''}</p>`:''}
     ${runAllHtml()}
@@ -3922,7 +3922,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
       <div class="dw-imgs">${slot('sketch','① 레퍼런스',sk,sk?`<small class="dw-mode" title="선화는 ControlNet으로 선만 따라 새로 그리고(txt2img), 색이 있는 그림은 바탕 그림으로 써서 색·옷·배경·빛까지 따라요(img2img) · 자동으로 골라요">${refMode(i)==='ref'?'색 그림 · 바탕 그림으로':'선화 · 선만 따라'}</small>`:!sk&&rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 레퍼런스로 써요">러프 그림 쓰기</button>`:'')}${slot('final','③ SD 마감',fi,`${sdProgHtml(i)}${fi?`<small>편집 화면이 이 그림을 써요</small>${sdUp2Btn(i,fi,origBtn('cut',cutId(SCENES[SCUR].id,i),fi))}`:''}`)}</div>
       <section class="dw-fin${next==='sd'?' dw-next':''}" aria-label="${i+1}번 컷 SD 마감">
         <div class="dw-fh"><div><h4>SD 마감 <span class="dw-pn">${P.no} ${P.name}</span>${next==='sd'?' <span class="dw-nx">다음 단계</span>':''}</h4><p>${picked&&P.id!==auto.id?`직접 고름 · 추천은 ${SDP_BY[auto.id].no} ${SDP_BY[auto.id].name} <button type="button" class="link" data-dwsdp="${i}" data-v="">추천으로</button>`:`추천 — ${esc(auto.why)}`}</p></div>
-          <div class="dw-copy">${sdBase()?(()=>{const b=SD_BUSY.get(i),no=P.tab==='inpaint'||!(P.id==='merge'?fi:sk);return `<button type="button" class="tpill done${b?' busy':''}" data-sdgen="${i}"${b||no?' disabled':''} title="${P.tab==='inpaint'?'인페인트는 「인페인트」 탭에서':no?(P.id==='merge'?'먼저 ③ 그림이 있어야 해요':'먼저 ① 레퍼런스를 넣어 주세요'):`WebUI API로 ${P.no} ${P.name} 설정 그대로 ①에서 만들어 ③에 넣어요`}">${b?`<i class="spin" aria-hidden="true"></i>${esc(b)}`:'SD로 생성'}</button>`})():''}<button type="button" class="tpill${sdBase()?'':' done'}" data-dwcopy="${i}" data-k="all" title="프롬프트 + 네거티브 + 세팅 값(PNG Info 꼴) — WebUI 프롬프트 칸에 붙여 넣고 ↙를 누르면 칸에 채워져요"><span class="lg">설정 통째로 </span>복사</button><button type="button" class="tpill" data-dwcopy="${i}" data-k="prompt" title="포지티브 + Negative prompt 줄만">프롬프트만</button></div></div>
+          <div class="dw-copy">${sdBase()?(()=>{const b=SD_BUSY.get(i),no=P.tab==='inpaint'||!(P.id==='merge'?fi:sk);return `<button type="button" class="tpill done${b?' busy':''}" data-sdgen="${i}"${b||no?' disabled':''} title="${P.tab==='inpaint'?'인페인트는 「인페인트」 탭에서':no?(P.id==='merge'?'먼저 ③ 그림이 있어야 해요':'먼저 ① 레퍼런스를 넣어 주세요'):`WebUI API로 ${P.no} ${P.name} 설정 그대로 ①에서 만들어 ③에 넣어요`}">${b?`<i class="spin" aria-hidden="true"></i>${esc(b)}`:'SD로 생성'}</button>`})():''}<label class="tpill${sdBase()?'':' done'}" data-sdmetadrop title="WebUI에서 만든 PNG를 넣으면 생성 정보(PNG Info)를 읽어 이 컷 값과 비교하고 그대로 세팅해요 · 끌어 놓아도 돼요"><span class="lg">PNG 메타 </span>세팅<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-sdmeta="${i}"></label><button type="button" class="tpill" data-dwcopy="${i}" data-k="prompt" title="포지티브 + Negative prompt 줄만">프롬프트만</button></div>${SD_META&&SD_META.to===i?sdMetaView():''}</div>
         ${sdLvHtml(x,P,ad)}
         ${(()=>{const end=sdAddOf(i).__끝,secs=f.fixed&&f.K?.sections?f.K.sections.filter(Boolean).map(s=>s[0]):[];  // §193 한글로 태그 넣기 — 블록 인물은 영역을 골라서
           return koBox(` data-kocut="${i}"`,'예: 뒷모습, 벚꽃, 바람에 날리는 머리',[...secs.map(k=>`<option value="${esc(k)}"${k==='동작'?' selected':''}>${esc(k)} 끝</option>`),`<option value="">포지티브 끝</option>`].join(''))+(end?`<p class="ko-end">포지티브 끝에 붙인 태그: <code>${esc(end)}</code> <button type="button" class="link" data-koendclr="${i}">지우기</button></p>`:'')})()}
@@ -4048,9 +4048,9 @@ function sdMetaRows(M,x){const P=sdpOf(x),T=sdParseInfo(sdInfo(x,P)),a=M.kv,b=T.
   const only=(A,B)=>[...A].filter(t=>!B.has(t));
   return{rows,tags:{posA:only(pa,pb),posB:only(pb,pa),negA:only(na,nb),negB:only(nb,na)},T}}
 var SD_META=null;  // {name,info,M,to,seed}
-async function sdMetaLoad(file){const t=await pngInfoText(file);if(!t){toast('이 그림에서 생성 정보를 못 찾았어요 · WebUI가 저장한 PNG 원본을 넣어 주세요(캡처·다시 저장한 그림은 정보가 없어요)',4500);return false}
+async function sdMetaLoad(file,to){const t=await pngInfoText(file);if(!t){toast('이 그림에서 생성 정보를 못 찾았어요 · WebUI가 저장한 PNG 원본을 넣어 주세요(캡처·다시 저장한 그림은 정보가 없어요)',4500);return false}
   const M=sdParseInfo(t);if(!M.ok){toast('생성 정보 모양을 읽지 못했어요',3500);return false}
-  SD_META={name:file.name||'그림',info:t,M,to:CT_CUR>=0?CT_CUR:0,seed:false};renderConti();
+  SD_META={name:file.name||'그림',info:t,M,to:to!=null&&to>=0?to:CT_CUR>=0?CT_CUR:0,seed:false};CT_CUR=SD_META.to;renderConti();
   setTimeout(()=>document.querySelector('#conti .sdmeta')?.scrollIntoView({block:'nearest'}),50);return true}
 function sdMetaView(){if(!SD_META)return '';const L=naiCuts();if(!L.length)return '';const x=L.find(q=>q.i===SD_META.to)||L[0];SD_META.to=x.i;const R=sdMetaRows(SD_META.M,x),nd=R.rows.filter(r=>!r.same).length;
   const tagl=(a,c)=>a.length?`<span class="${c}">${a.slice(0,40).map(esc).join(', ')}${a.length>40?` … 외 ${a.length-40}`:''}</span>`:'<small>없음</small>';
@@ -4082,14 +4082,14 @@ function sdMetaApply(mode){if(!SD_META)return;const{M,to:i}=SD_META,a=M.kv,c=M.c
     se('sdseed',SD_META.seed&&num(a.Seed)?+a.Seed:null);done.push(`${i+1}번 컷`)}
   CT_CUR=i;renderConti();toast(`PNG 생성 정보를 ${done.join(' · ')}에 넣었어요 · 표에서 남은 차이를 확인하세요`,3500)}
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest?.('#conti'))return;
-  if(t.matches('[data-sdmeta]')){const f=t.files?.[0];t.value='';if(f)sdMetaLoad(f);return}
+  if(t.matches('[data-sdmeta]')){const f=t.files?.[0],i=t.dataset.sdmeta;t.value='';if(f)sdMetaLoad(f,i===''?null:+i);return}
   if(t.matches('[data-sdmetato]')){if(SD_META){SD_META.to=+t.value;renderConti()}return}
   if(t.matches('[data-sdmetaseed]')){if(SD_META)SD_META.seed=t.checked}});
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest?.('#conti .sdmeta'))return;
   if(t.closest('[data-sdmetaclose]')){SD_META=null;renderConti();return}
   const ap=t.closest('[data-sdmetaapply]');if(ap)sdMetaApply(ap.dataset.sdmetaapply)});
 // 그림 작업 화면에 PNG를 끌어 놓을 때 「PNG 정보로 세팅」 칸 위면 읽기
-document.addEventListener('drop',e=>{const z=e.target.closest?.('#conti .sdmeta,#conti [data-sdmetadrop]');if(!z)return;const f=[...(e.dataTransfer?.files||[])][0];if(!f)return;e.preventDefault();sdMetaLoad(f)});
+document.addEventListener('drop',e=>{const z=e.target.closest?.('#conti .sdmeta,#conti [data-sdmetadrop]');if(!z)return;const f=[...(e.dataTransfer?.files||[])][0];if(!f)return;e.preventDefault();e.stopPropagation();const n=z.querySelector('[data-sdmeta]')?.dataset.sdmeta;sdMetaLoad(f,n?+n:SD_META?.to)},true);
 document.addEventListener('dragover',e=>{if(e.target.closest?.('#conti .sdmeta,#conti [data-sdmetadrop]'))e.preventDefault()});
 
 // ---------- §191 콘티 인페인트 탭 — 컷 그림에 마스크를 칠하고 WebUI로 그 부분만 다시 그림 · 크기는 원본 그대로 · 결과는 콘티 ③(컷 그림)에 ----------

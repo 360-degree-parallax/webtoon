@@ -265,12 +265,12 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
     const ch = new Uint8Array(12 + data.length), dv = new DataView(ch.buffer); dv.setUint32(0, data.length); ch.set(enc.encode('tEXt'), 4); ch.set(data, 8);
     const out = new Uint8Array(b.length + ch.length); out.set(b.subarray(0, 33)); out.set(ch, 33); out.set(b.subarray(33), 33 + ch.length);
     const f = new File([out], 'webui.png', { type: 'image/png' }), com0 = { ...SDCOM }; CT_TAB = 'draw'; renderConti(); const r = { ok: await sdMetaLoad(f) };
-    r.panel = !!document.querySelector('#conti .sdmeta'); r.diff = document.querySelectorAll('#conti .sdmeta-t tr.diff').length; r.cnNote = /ControlNet 없이/.test(document.querySelector('#conti .sdmeta-t')?.textContent || '');
+    r.panel = !!document.querySelector(`#conti .dcard [data-sdmeta="${SD_META.to}"]`) && !!document.querySelector('#conti .dcard .sdmeta') && !document.querySelector('#conti [data-dwcopy][data-k="all"]') && !document.querySelector('#conti .ct-head [data-sdmeta]'); r.diff = document.querySelectorAll('#conti .sdmeta-t tr.diff').length; r.cnNote = /ControlNet 없이/.test(document.querySelector('#conti .sdmeta-t')?.textContent || '');
     sdMetaApply('both'); const x = naiCuts().find(q => q.i === SD_META.to), P = sdpOf(x), pl = sdPayload(x, P, 'AA');
     r.com = [SDCOM.sampler, SDCOM.sched, SDCOM.steps, SDCOM.cfg, SDCOM.adModel]; r.pl = [pl.width, pl.height, pl.steps, pl.cfg_scale, !!pl.enable_hr, !!pl.alwayson_scripts.controlnet, pl.prompt.startsWith('1boy, white hair'), pl.seed];
-    r.after = document.querySelectorAll('#conti .sdmeta-t tr.diff').length;
+    r.after = document.querySelectorAll('#conti .sdmeta-t tr.diff').length; r.adl = sdFin(x, P).adPos;
     for (const f2 of SD_CUT_F) setSdEdit(x.i, f2, null); setPromptEdit(x.i, 'sdpos', null, null); setPromptEdit(x.i, 'sdneg', null, null); setPromptEdit(x.i, 'sdad', null, null); Object.assign(SDCOM, com0); saveSdCom(); SD_META = null; renderConti(); return r; });
-  assert(meta.ok && meta.panel && meta.diff >= 5 && meta.cnNote && JSON.stringify(meta.com) === '["DPM++ 2M","Karras",30,6,"face_yolov8s.pt"]' && JSON.stringify(meta.pl) === '[832,1216,30,6,false,false,true,-1]' && meta.after < meta.diff, 'PNG 정보로 세팅: 읽기 · 비교 · 적용 ' + JSON.stringify(meta));
+  assert(meta.ok && meta.panel && meta.diff >= 5 && meta.cnNote && JSON.stringify(meta.com) === '["DPM++ 2M","Karras",30,6,"face_yolov8s.pt"]' && JSON.stringify(meta.pl) === '[832,1216,30,6,false,false,true,-1]' && meta.after < meta.diff && /^<lora:a:0\.6>, face, smile$/.test(meta.adl), 'PNG 정보로 세팅: 읽기 · 비교 · 적용 ' + JSON.stringify(meta));
   // §200 편집 컷 업스케일: 보이는 컷 모양(확대 ×2)대로 잘라 ×2 → ADetailer(img2img 건너뜀) → 원본이 키운 그림 · 되돌리기 / §201 컷 테두리 끄기(이 컷 · 모든 컷에)
   await ev(() => showView('webtoon')); await p.waitForTimeout(1500);
   const cup = await ev(async () => { const grp = () => [...document.querySelectorAll('#reader [data-slot-index]')].find(e => e.closest('section')?.dataset.pageScene == String(SCUR) && e.dataset.p === '1');

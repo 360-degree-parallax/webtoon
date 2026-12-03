@@ -1833,3 +1833,11 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - Checkpoint·VAE·Clip skip은 툴이 보내지 않고 WebUI에 걸린 값을 씀(표는 확인용)
 - 실제 WebUI PNG로는 시험하지 못함(A1111 생성 정보 형식으로 만든 PNG로 시험)
 - 코드: `rough/src/app-draw.js`(`pngInfoText` · `sdParseInfo` · `sdMetaRows` · `sdMetaApply`)
+
+## 205. 「설정 통째로 복사」 → 「PNG 메타 세팅」 · ADetailer LoRA 보강(2026-12-03) 요청: 설정 통째로 복사 버튼 자리에 PNG 메타 세팅, 머리 줄 자리는 없앰 · 그림 생성 ADetailer에도 LoRA 보강
+
+- 그림 작업 컷 카드의 「설정 통째로 복사」 버튼 자리에 「PNG 메타 세팅」(그 컷으로 읽음 · 버튼에 끌어 놓아도 됨). 비교 표는 그 컷 카드 안에 열림. 머리 줄 「PNG 정보로 세팅」은 없앰(§204 위치를 대체)
+- 설정 통째로 복사는 단축키 C로만(PNG Info 꼴 복사 그대로). WebUI에서 직접 하는 안내 글도 「C 키」로
+- ADetailer LoRA: 컷에서 직접 고친 ADetailer 프롬프트에도 본 프롬프트의 LoRA를 붙임(없을 때만)
+- 직접 고친 포지티브(PNG 메타 세팅으로 가져온 프롬프트 포함)에는 공통 LoRA를 더 붙이지 않음 — 원본 프롬프트 그대로
+- 실제 WebUI로는 돌려 보지 못함

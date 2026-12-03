@@ -389,7 +389,7 @@ function ctGo(i,smooth=true){const L=state.panels.length;if(!L)return;i=Math.max
   document.addEventListener('keydown',e=>{if(VIEW!=='layout'||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t.closest&&t.closest('input,textarea,select,[contenteditable],dialog'))return;if(!$('#naidrawer')?.hidden)return;
     const k=e.key.toLowerCase(),vis=[...$('#conti').querySelectorAll('.ccard:not([hidden])')].map(c=>+c.dataset.ct);if(!vis.length)return;
     if(k==='j'||k==='k'){e.preventDefault();const p=vis.indexOf(CT_CUR);const n=p<0?(k==='j'?0:vis.length-1):Math.max(0,Math.min(vis.length-1,p+(k==='j'?1:-1)));ctGo(vis[n])}
-    else if(k==='c'){e.preventDefault();const i=CT_CUR>=0?CT_CUR:vis[0];$('#conti').querySelector(typeof CT_TAB!=='undefined'&&CT_TAB==='draw'?`[data-dwcopy="${i}"][data-k="all"]`:`[data-act="ncopyall"][data-i="${i}"]`)?.click()}})}
+    else if(k==='c'){e.preventDefault();const i=CT_CUR>=0?CT_CUR:vis[0];if(typeof CT_TAB!=='undefined'&&CT_TAB==='draw'){const x=naiCuts()[i];if(x){copyText(sdInfo(x,sdpOf(x)));toast(`${i+1}번 컷 SD 설정을 통째로 복사했어요(PNG Info 꼴) · WebUI 프롬프트 칸에 붙여 넣고 ↙`)}}else $('#conti').querySelector(`[data-act="ncopyall"][data-i="${i}"]`)?.click()}})}
 // C안 카드: 번호·장면 한 줄·썸네일과 [이미지 등록|교체] [프롬프트]. 프롬프트·생성 설정은 펼쳐서
 function naiCardC(p,i,o,im,blk){const S=o.settings,no=String(i+1).padStart(2,'0');
   const state=im?(im.stale?`<span class="tag warn">그림 등록 후 원고가 바뀜</span>`:''):'';
