@@ -28,6 +28,9 @@ jobs:
           rm -rf _site/rough/src
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=rough/"><a href="rough/">러프 툴 열기</a>' > _site/index.html
           touch _site/.nojekyll
+          # 브라우저가 예전 파일을 쥐고 있지 않게: 사이트 안 js·css 주소 끝에 커밋 번호(?v=…)를 붙임(§206)
+          V="${GITHUB_SHA:0:8}"
+          sed -E -i "s#(src|href)=\"([A-Za-z0-9_./-]+\.(js|css))(\?v=[^\"]*)?\"#\1=\"\2?v=$V\"#g" _site/rough/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
