@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base href="../rough/"><!-- 미리보기(브랜치 ui-conti-unified): 데이터·다른 스크립트는 rough/ 것을 같이 씀, 화면 두 파일(app.js·app.css)만 이 폴더 것 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="googlebot" content="noindex, nofollow, noarchive, noimageindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob:; connect-src 'self' data: blob: https://api.anthropic.com https://cdn.jsdelivr.net https://image.novelai.net https://api.novelai.net https://parallax-api.66everlast99.workers.dev http://localhost:* http://127.0.0.1:* http://*:7860 https://*:7860; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>(미리보기) 러프 메이커</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/gowun-batang@5.3.0/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/gowun-batang@5.3.0/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/nanum-pen-script@5.3.0/400.css">
+<script>/* 실제로 보이는 테마(직접 고른 것 또는 시스템)를 data-scheme으로: 다크 전용 규칙이 시스템 다크에서도 걸리게 */(function(){var r=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)');function s(){var t=r.dataset.theme;r.dataset.scheme=(t==='dark'||(!t&&m.matches))?'dark':'light'}try{var t=localStorage.getItem('rough-theme');if(t)r.dataset.theme=t}catch(e){}s();m.addEventListener('change',s);new MutationObserver(s).observe(r,{attributes:true,attributeFilter:['data-theme']})})()</script>
+<link rel="stylesheet" href="../rough-preview/app.css">
+</head>
+<body>
+<header class="gnb">
+  <input class="gtitle" id="gtitle" aria-label="작품 제목" placeholder="새 작품 1" spellcheck="false" maxlength="40">
+  <div class="scbar gscbar" data-scbar id="gscbar" hidden></div>
+  <div class="right">
+    <span class="gundo" id="gundo" hidden><button class="ib" id="gundo-b" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button class="ib" id="gredo-b" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span>
+    <button class="btn hdrst" id="wreset" title="작업 전체를 처음 상태로 · 지금 상태는 저장 보관함에 남아요">전체 초기화</button>
+    <button class="btn" data-view="db" id="gDb">DB</button>
+    <button class="btn" id="gReview" title="모델이 의심한 컷을 골라 판정 (DB 값 고치기)">판정<small class="gcount" id="gReviewN"></small></button>
+    <button class="ib" id="gkeys" aria-label="단축키 보기" title="단축키 (?)">?</button>
+    <button class="ib" id="theme" aria-label="테마 바꾸기" title="테마 바꾸기"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+    <button class="btn" id="wdraft" title="지금 작업을 이 브라우저 보관함에 저장 · 저장한 것 불러오기">저장</button><div class="xwrap"><button class="btn dark" id="wexport" aria-haspopup="menu" aria-expanded="false" aria-controls="wxmenu">내보내기</button><div class="xmenu" id="wxmenu" role="menu" hidden><button role="menuitem" data-act="wsave"><b>PNG 이미지</b><span>한 장으로 이어 붙인 그림 · 확인·공유용</span></button><button role="menuitem" data-act="wslice"><b>연재용 분할 (JPG·PNG)</b><span>폭·한 장 높이를 정해 여러 장으로 · 씬 제목 없이 · 컷 사이 여백에서 잘라요</span></button><button role="menuitem" data-act="wsvg"><b>SVG · 피그마</b><span>씬·컷·칸·그림·식자가 이름 붙은 레이어로 · 글자는 텍스트로 남아요</span></button><button role="menuitem" data-act="wpsd"><b>PSD · 클립스튜디오</b><span>씬마다 PSD(컷 폴더·칸 모양 마스크·식자 레이어) + 대사 목록 ZIP</span></button><hr class="xsep"><button role="menuitem" data-act="pjsave"><b>작업 파일 저장</b><span>씬·편집값·컷 이미지·캐릭터·세계관을 한 파일(.rough.json)로 · 다른 기기에서 이어서</span></button><button role="menuitem" data-act="pjload"><b>작업 파일 불러오기</b><span>지금 작업을 그 파일 내용으로 바꿔요</span></button><button role="menuitem" data-act="pjhist"><b>이전 버전</b><span>자동으로 남긴 원고 기록(10분마다·최근 30개)에서 되돌리기</span></button></div></div>
+  </div>
+</header>
+
+<nav class="topnav" role="tablist" aria-label="보기">
+  <button role="tab" data-view="setbook" aria-selected="false" title="캐릭터·세계관"><b>1</b>설정집</button>
+  <button role="tab" data-view="plan" aria-selected="false"><b>2</b>구성</button>
+  <button role="tab" data-view="write" aria-selected="false"><b>3</b>씬</button>
+  <button role="tab" data-view="layout" aria-selected="false"><b>4</b>콘티</button>
+  <button role="tab" data-view="webtoon" aria-selected="false"><b>5</b>편집</button>
+</nav>
+
+<div class="view" id="v-chars" hidden>
+<div class="wrap" style="max-width:1200px">
+  <div class="sbhead"><span class="sbeyebrow">설정집</span><div class="sbtabs" role="tablist" aria-label="설정집">
+    <button role="tab" data-view="chars" aria-selected="true">캐릭터</button><button role="tab" data-view="world" aria-selected="false">세계관</button></div></div>
+  <h1>캐릭터</h1>
+  <p class="desc">이 작품에 나오는 인물을 만들어요. 한 번 만든 캐릭터는 보관함에 저장해 두고 다른 작품에서도 불러 쓸 수 있어요.</p>
+  <section style="margin-top:28px">
+    <div class="sh"><h2>이 작품 등장인물</h2><button class="tpill sbfill" data-act="sbfill" title="채워진 캐릭터·세계관과 구성·씬 글을 근거로 비어 있는 칸만 Claude가 제안해요">빈 칸 채우기</button></div>
+    <div id="chars"></div>
+    <div class="toolbar"><span class="status" id="castst"></span><span class="grow"></span><button class="btn" data-act="libsaveall">모두 보관함에 저장</button></div>
+  </section>
+  <section>
+    <div class="sh"><h2>캐릭터 보관함</h2><span>설정한 인물은 자동으로 들어와요 · 모든 회차에서 불러 쓸 수 있어요 · 이 브라우저에 저장, 다른 기기로 옮길 땐 파일로 내보내기</span></div>
+    <div class="libbar"><input type="search" id="libq" placeholder="이름·외형·태그 검색" aria-label="보관함 검색"><div class="seg3" id="libg"><button data-g="" aria-pressed="true">전체</button><button data-g="female" aria-pressed="false">여자</button><button data-g="male" aria-pressed="false">남자</button></div><span class="grow"></span><button class="btn" data-act="libimport">가져오기</button><button class="btn" data-act="libexport">파일로 내보내기</button></div>
+    <div class="libgrid" id="libgrid"></div>
+    <input type="file" id="libfile" accept="application/json,.json" hidden>
+  </section>
+  <div class="next"><span class="grow"></span><button class="btn dark big" data-view="world">세계관으로 →</button></div>
+<div class="rstrow"><button type="button" class="rst" data-reset="chars" title="이 작품 등장인물을 비워요 · 보관함은 그대로">초기화</button></div>
+</div>
+</div>
+
+<div class="view" id="v-world" hidden>
+<div class="wrap" style="max-width:1200px">
+  <div class="sbhead"><span class="sbeyebrow">설정집</span><div class="sbtabs" role="tablist" aria-label="설정집">
+    <button role="tab" data-view="chars" aria-selected="false">캐릭터</button><button role="tab" data-view="world" aria-selected="true">세계관</button></div></div>
+  <h1>세계관</h1>
+  <p class="desc">이야기가 벌어지는 세계를 적어요. 장소·세력·물건·용어는 로어북처럼 항목으로 두면, 컷 글에 이름이나 키워드가 나올 때 NovelAI 태그와 Claude 다듬기에 자동으로 들어가요.</p>
+  <section style="margin-top:28px">
+    <div class="sh"><h2>세계관 개요</h2><span>작품 전체에 깔리는 설정 · 태그는 모든 컷의 기본 프롬프트에 붙어요</span><button class="tpill sbfill" data-act="sbfill" title="채워진 세계관·설정 항목·캐릭터와 구성·씬 글을 근거로 비어 있는 칸만 Claude가 제안해요">빈 칸 채우기</button></div>
+    <div class="wrows" id="worldov"></div>
+  </section>
+  <section>
+    <div class="sh"><h2>설정 항목</h2><span>이름·키워드가 컷 글에 나오면 그 컷에 적용돼요 · 장소 이미지는 배경 레퍼런스로 쓰여요</span></div>
+    <div class="libbar"><div class="seg3" id="lorecat"></div></div>
+    <div class="wrows" id="lore"></div>
+    <div class="toolbar"><span class="status" id="lorest"></span><span class="grow"></span><button class="btn" data-act="wlibsaveall">모두 보관함에 저장</button></div>
+  </section>
+  <section>
+    <div class="sh"><h2>세계관 보관함</h2><span>이 브라우저에 저장돼요 · 다른 기기로 옮길 땐 파일로 내보내기</span></div>
+    <div class="libbar"><input type="search" id="wlibq" placeholder="이름·키워드·설명 검색" aria-label="세계관 보관함 검색"><div class="seg3" id="wlibc"></div><span class="grow"></span><button class="btn" data-act="wlibimport">가져오기</button><button class="btn" data-act="wlibexport">파일로 내보내기</button></div>
+    <div class="libgrid" id="wlibgrid"></div>
+    <input type="file" id="wlibfile" accept="application/json,.json" hidden>
+  </section>
+  <div class="next"><button class="btn" data-view="chars">← 캐릭터</button><span class="grow"></span><button class="btn dark big" data-view="plan">구성으로 →</button></div>
+<div class="rstrow"><button type="button" class="rst" data-reset="world" title="세계관 개요와 설정 항목을 비워요 · 보관함은 그대로">초기화</button></div>
+</div>
+</div>
+
+<div class="view" id="v-plan" hidden>
+  <main class="wrap plan-wrap">
+    <form id="plan-form" class="pcard pform" novalidate>
+      <div class="ph"><h2>구성안</h2><span class="pscope" data-plan-mode="webtoon">이 회차</span><span class="pscope" data-plan-mode="marketing" hidden>마케팅</span><span class="grow"></span>
+        <div class="seg3 pmode" id="plan-mode" role="group" aria-label="결과물 유형"><button type="button" data-kind="webtoon" aria-pressed="true">웹툰</button><button type="button" data-kind="marketing" aria-pressed="false">마케팅</button></div>
+        <button type="submit" class="btn pgo">구성안 생성</button></div>
+      <p class="pst" id="plan-status" role="status"></p>
+      <p class="pkey"><span class="keyst" data-keyst></span><button type="button" class="link" data-act="aikeyopen" data-keybtn>API 키 입력</button></p>
+      <section><div class="psh"><h3><i>1</i>기획</h3><span>작품 기획·줄거리·이번 화 메모를 붙여넣어요</span></div>
+        <textarea name="prompt" rows="6" class="pbig" placeholder="예: 몰락한 귀족가의 하녀 준이 정체를 숨긴 남자 에드가를 만나는 이야기. 1화는 첫 만남과 의심."></textarea></section>
+      <section data-plan-mode="webtoon"><div class="psh"><h3><i>2</i>한 화 분량</h3><span>연재작 44화 실측 기준 · 컷은 그림 칸만 세요</span></div>
+        <div class="pline"><span>회차</span><div class="chips" data-chips="epType"><button type="button" data-v="first">1화(첫 화)</button><button type="button" data-v="regular">일반 회차</button><button type="button" data-v="short">짧은 회차·번외</button><button type="button" data-v="mini">4~6컷 만화</button></div>
+          <select name="epType" hidden><option value="first">1화</option><option value="regular" selected>일반 회차</option><option value="short">짧은 회차</option><option value="mini">4~6컷 만화</option></select></div>
+        <div class="pvol pvol2">
+          <label class="pnum"><span>컷</span><input type="number" name="cutCount" min="10" max="200" placeholder="75"></label>
+          <label class="pnum" data-not-mini><span>씬</span><input type="number" name="sceneCount" min="1" max="20" placeholder="자동"></label>
+          <div class="chips" data-mini-only hidden><button type="button" data-mini-cuts="4">4컷</button><button type="button" data-mini-cuts="5">5컷</button><button type="button" data-mini-cuts="6">6컷</button></div><p class="pest" id="plan-est" aria-live="polite"></p>
+        </div>
+        <div class="pshape" id="plan-shape" aria-hidden="true"></div>
+        <div class="pline" data-not-mini><span>시작</span><div class="chips" data-chips="coldOpen"><button type="button" data-v="yes">타이틀 전 장면부터(콜드 오픈)</button><button type="button" data-v="no">타이틀부터</button></div>
+          <select name="coldOpen" hidden><option value="yes" selected>콜드 오픈</option><option value="no">타이틀부터</option></select></div>
+      </section>
+      <section data-plan-mode="marketing" hidden><div class="psh"><h3><i>2</i>분량</h3><span>섹션 수</span></div>
+        <div class="pvol">
+          <div class="seg3" data-chips="lengthMode" role="group" aria-label="분량 방식"><button type="button" data-v="exact">정확히</button><button type="button" data-v="range">범위</button></div>
+          <label data-plan-length="exact" class="pnum"><span id="plan-amount-label">섹션 수</span><input type="number" name="count" min="1" value="6"></label>
+          <label data-plan-length="range" class="pnum" hidden><span>최소</span><input type="number" name="min" min="1" value="5"></label>
+          <label data-plan-length="range" class="pnum" hidden><span>최대</span><input type="number" name="max" min="1" value="7"></label>
+          <select name="lengthMode" hidden><option value="exact">정확히 지정</option><option value="range">범위 지정</option></select>
+        </div></section>
+      <section data-plan-mode="webtoon"><div class="psh"><h3><i>3</i>이번 화 방향</h3><span>비워 두면 기획에서 알아서 잡아요</span></div>
+        <label class="pline"><span>보여줄 변화</span><input name="change" placeholder="예: 낯선 인물에서 믿고 싶은 인물로"></label>
+        <div class="pline"><span>마지막 컷</span><div class="chips" data-chips="ending"><button type="button" data-v="aftertaste">여운</button><button type="button" data-v="hook">다음 화 궁금증</button><button type="button" data-v="twist">반전 공개</button><button type="button" data-v="relationship">관계 변화</button><button type="button" data-v="punch">웃음 포인트(펀치라인)</button></div>
+          <select name="ending" hidden><option value="aftertaste">여운</option><option value="hook">다음 화 궁금증</option><option value="twist">반전 공개</option><option value="relationship">관계 변화</option><option value="punch">웃음 포인트</option></select></div>
+        <div class="pline"><span>대사 양</span><div class="chips" data-chips="density"><button type="button" data-v="low">적게</button><button type="button" data-v="normal">보통</button><button type="button" data-v="high">많게</button></div>
+          <select name="density" hidden><option value="low">적게</option><option value="normal" selected>보통</option><option value="high">많게</option></select></div></section>
+      <section data-plan-mode="marketing" hidden><div class="psh"><h3><i>3</i>설득 흐름</h3></div>
+        <div class="plan-grid">
+          <label>독자의 현재 상태<select name="audience"><option value="first">처음 접함</option><option value="interested">관심은 있음</option><option value="comparing">비교 중</option></select></label>
+          <label>HTML UI 개수<input type="number" name="uiCount" min="0" value="2"></label>
+          <label>HTML 배치<select name="placement"><option value="auto">Claude가 추천</option><option value="manual">위치 직접 지정</option></select></label>
+          <label id="plan-manual" hidden>HTML을 넣을 섹션 번호<input name="positions" placeholder="예: 3, 6"></label>
+          <label>HTML 동작 범위<select name="behavior"><option value="static">정적 표시</option><option value="interactive">클릭·선택 가능</option></select></label>
+        </div></section>
+      <details class="pmore"><summary>더 자세히</summary>
+        <div class="pline"><span>원문 반영</span><div class="chips" data-chips="source"><button type="button" data-v="keep">순서 그대로</button><button type="button" data-v="reorder">흐름에 맞게 재구성</button><button type="button" data-v="fill">빈 곳 보완</button></div>
+          <select name="source" hidden><option value="keep">원문 순서 유지</option><option value="reorder" selected>흐름에 맞게 재구성</option><option value="fill">빈 부분 보완</option></select></div>
+        <div class="plan-grid">
+          <label>꼭 넣을 내용<textarea name="mustInclude" rows="3" placeholder="들어가야 할 장면이나 메시지"></textarea></label>
+          <label>그대로 쓸 문구<textarea name="fixed" rows="3" placeholder="한 줄에 하나씩 · 철자까지 그대로 들어가요"></textarea></label>
+        </div>
+        <label>추가 조건<textarea name="notes" rows="2" placeholder="톤, 금지 표현, 수정 가능 범위"></textarea></label>
+      </details>
+    </form>
+    <p id="plan-fixed-warning" role="status"></p>
+    <section id="plan-output" aria-label="생성한 구성안"></section>
+    <div class="rstrow"><button type="button" class="rst" data-reset="plan" title="지금 유형(웹툰/마케팅)의 구성 설정과 구성안을 처음 상태로">초기화</button></div>
+  </main>
+</div>
+
+<div class="view" id="v-write" hidden>
+<div class="sctop">
+  <div class="edtop-l"><b class="edcrumb">씬</b><span class="edsave" id="scsave" aria-live="polite">자동 저장</span><span class="scqty" id="scqty" title="이 씬 컷 수"></span></div>
+  <div class="scins" role="toolbar" aria-label="넣기">
+    <button type="button" data-ins="caption" title="식자(내레이션) 넣기 · 대괄호"><b>[ ]</b>식자</button>
+    <button type="button" data-ins="dialog" title="대사 넣기 · @인물 &quot;(감정)대사&quot;"><b>@</b>대사</button>
+    <button type="button" data-ins="sfx" title="효과음 넣기 · -소리- (--크게--)"><b>- -</b>효과음</button>
+    <button type="button" data-ins="prop" title="소품 넣기 · #이름(형태) — 처음 적은 형태가 모든 컷에 고정돼요"><b>#</b>소품</button>
+    <button type="button" data-dirmenu aria-haspopup="true" aria-expanded="false" title="연출 넣기 · {클로즈업} {확대 1.5} {집중선}"><b>{ }</b>연출</button>
+    <span class="scsep"></span>
+    <button type="button" data-act="addcut" title="컷 추가 (Ctrl+Enter)"><b>+</b>컷</button>
+    <button type="button" data-act="prose" title="줄글을 컷으로 나누기"><b>¶</b>줄글</button>
+    <button type="button" data-act="roughimp" title="러프 원고(컷 그림 + 연출 메모)를 읽어 새 씬으로 · 컷 나눔·샷·앵글·대사·그라데이션 자동 분석"><b>▦</b>러프</button>
+  </div>
+  <div class="edtop-r"></div>
+</div>
+<div class="scgrid">
+  <aside class="scenes edleft" aria-label="씬 목록">
+    <div class="edhead">씬 목록 <span id="scount"></span></div>
+    <ol id="scenelist"></ol>
+    <button class="btn sm" data-act="addscene" style="width:100%">+ 새 씬</button>
+    <button class="link scdemo" data-act="adddemo" title="연출 DB에서 가장 많이 쓰인 두 연출이 잡히는 예시 두 씬을 뒤에 추가해요">예시 씬 추가</button>
+    <div class="rstrow"><button type="button" class="rst" data-reset="scenes" title="모든 씬을 지우고 빈 씬 하나로 · 되돌리기(Ctrl+Z) 가능">초기화</button></div>
+  </aside>
+  <main class="scpaper">
+    <input class="sctitle" id="sctitle" placeholder="씬 제목을 입력하세요" aria-label="씬 제목">
+    <div class="scmeta"><span id="count"></span><span id="scmeta2" hidden></span></div>
+    <ol class="cutlist" id="cutlist"></ol>
+    <button class="scadd" data-act="addcut">+ 컷 추가 <small>Ctrl+Enter</small></button>
+    <div class="scfoot"><button class="link scclear" data-act="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>이 씬 모두 지우기</button><span class="grow"></span></div>
+    <dialog id="pdlg2" aria-labelledby="pd2t"><h3 id="pd2t">줄글 붙여넣기</h3><p>문장마다 컷으로 나눠 컷 칸에 채워요. 지금 컷은 바뀌어요.</p><textarea id="prosein" style="min-height:220px" placeholder="@에드가는 복도 끝에서 걸어왔다. @준이 돌아보며 &quot;에드가?&quot; 하고 불렀다."></textarea><div class="acts"><button class="btn" data-act="prosecancel">닫기</button><button class="btn dark" data-act="prosego">컷으로 나누기</button></div></dialog>
+  </main>
+  <aside class="scside" aria-label="씬 정보">
+    <section class="insp"><div class="insp-h"><span>등장인물</span><button class="link" data-view="chars">편집</button></div><div class="castgrid" id="castsum"></div><div class="sugg" id="sugg"></div></section>
+    <section class="insp"><div class="insp-h"><span>세계관</span><button class="link" data-view="world">편집</button></div><div class="worldline" id="worldsum"></div></section>
+  </aside>
+</div>
+</div>
+
+<div class="view" id="v-layout" hidden>
+<div class="page">
+<main class="main">
+
+  <section id="conti" aria-label="컷별 프롬프트와 그림"></section>
+  <section>
+    
+    <div id="reading"></div>
+  </section>
+
+  <section>
+    <div class="sh"><h2>컷</h2><span><b style="color:var(--blue)">●</b> 직접 고른 값</span></div>
+    <div class="tbl" id="tbl"></div>
+  </section>
+  <div class="next"><button class="btn" data-view="write">← 씬으로</button><span class="grow"></span><button class="btn dark big" data-view="webtoon">편집으로 →</button></div>
+</main>
+
+<aside class="pv" aria-label="미리보기">
+  <div class="sh"><h2>미리보기</h2><span><button class="toggle" id="under" aria-pressed="true">레퍼런스</button> <span id="pvsize"></span></span></div>
+  <div class="canvas" id="canvas"><div id="preview"></div></div>
+  <div class="bar">
+    <button class="ib" data-act="prev" aria-label="이전 안"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <span class="pname" id="pname">—</span>
+    <button class="ib" data-act="next" aria-label="다음 안"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <span class="sep"></span>
+    <button class="tb" data-act="png"><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>저장</button>
+  </div>
+</aside>
+</div>
+</div>
+
+<div class="view" id="v-nai">
+<div class="wrap">
+  <h1>작화 <small class="h1sub">NovelAI V4.5 Full</small></h1>
+  <p class="desc">NovelAI Diffusion V4.5 Full 기준이에요. 컷마다 기본 프롬프트, 캐릭터 프롬프트와 위치, 해상도, img2img 바탕 이미지, 레퍼런스를 칸별로 나눠 줘요.</p>
+  <ol class="psteps"><li><b>1</b>화풍·인물 태그 확인</li><li><b>2</b>컷 카드의 칸을 NovelAI 같은 칸에 복사</li><li><b>3</b>바탕 PNG를 img2img로 올려 생성</li><li><b>4</b>생성 이미지를 컷에 등록</li></ol>
+  <section id="nsec-style">
+    <div class="sh"><h3><i>1</i>화풍 태그<em class="art-src" id="artstylesrc"></em></h3><span>모든 컷 프롬프트 끝에 붙어요</span></div>
+    <textarea class="pstyle" id="naistyle" rows="2" aria-label="NovelAI 화풍 태그" placeholder="모든 컷의 기본 프롬프트 끝에 붙는 영어 태그, 쉼표로 구분"></textarea>
+    <div class="sh"><h3>그림체 <small>NovelAI 작가 태그</small></h3><span>NovelAI로 그리는 컷·캐릭터 시트에만, 적은 그대로 맨 끝에 붙어요(가중치 2::…:: 그대로 · GPT 프롬프트에는 안 들어감)</span></div>
+    <textarea class="pstyle" id="naiartist" rows="4" spellcheck="false" aria-label="NovelAI 그림체(작가 태그)" placeholder="예: 2::artist:이름::, artist:이름, year 2025"></textarea>
+    </section>
+  <section id="nsec-chars">
+    <div class="sh"><h3><i>2</i>인물 태그</h3><span>인물마다 모든 컷에 붙는 외형</span></div>
+    <div class="naichars" id="naichars"></div>
+  </section>
+  <section id="nsec-refs">
+    <div class="sh"><h2>레퍼런스</h2><span>인물·배경 이미지는 씬 단계에서 등록해요</span></div>
+    <div class="naiterms" id="nairefs"></div>
+  </section>
+  <section id="nsec-imgs">
+    <div class="sh"><h2>캐릭터·장면 이미지</h2><span>인물·배경 이미지는 씬 단계에서 관리해요</span></div>
+    <div class="refsum" id="refsum"></div>
+  </section>
+  <section id="nsec-ai">
+    <div class="sh"><h2>Claude로 다듬기</h2><span>씬 전체를 읽고 연속성·위치·소품을 추론해 태그와 캐릭터 위치를 다시 짜요</span></div>
+    <div class="aibox"><span class="keyst" data-keyst></span><button class="btn" data-act="aikeyopen" data-keybtn>API 키 입력</button><button class="btn dark" data-act="nairefine" id="naibtn">Claude로 다듬기</button><span class="status" id="naist"></span></div>
+    <p class="hint">Claude API 키(Opus 5.5)를 써요. 씬 글·인물 태그·화풍 태그만 보내요.</p>
+  </section>
+  <section id="nsec-cuts">
+    <div class="sh"><h2>컷별 입력값</h2><span id="naicount"></span></div>
+    <div class="toolbar" style="margin-top:0"><div class="seg3" id="naiview" hidden><button data-v="ai">Claude 다듬음</button><button data-v="base">기본</button></div></div>
+    <div class="toolbar"><span class="grow"></span><button class="btn" data-act="naimulti">이미지 여러 장 등록</button><button class="btn" data-act="naidown">txt 저장</button></div>
+    <div class="pcards" id="ncards"></div>
+  </section>
+  <div class="next" hidden><button class="btn" data-view="layout">← 콘티로</button><span class="grow"></span><button class="btn dark big" data-view="webtoon">편집으로 →</button></div>
+</div>
+</div>
+
+<div class="view" id="v-webtoon" hidden>
+<div class="edtop">
+  <div class="edtop-l"><b class="edcrumb">편집</b><span class="edsave" id="edsave" aria-live="polite">자동 저장</span></div>
+  <div class="edtop-c"></div>
+  <div class="edtop-r"><button class="btn" id="wlayers" aria-expanded="false" aria-controls="wtoc">레이어</button><div class="czoom" role="group" aria-label="캔버스 배율"><button class="ib" id="wczout" title="축소 (Ctrl −)" aria-label="캔버스 축소">−</button><button class="czlab" id="wczlab" title="100%로 (Shift+0) · 전체 보기 Shift+1 · 선택한 컷 보기 Shift+2" aria-label="캔버스 배율, 눌러서 100%">100%</button><button class="ib" id="wczin" title="확대 (Ctrl +)" aria-label="캔버스 확대">+</button></div><button class="btn" id="wread" title="모바일 폭으로 읽어 보기 (P)">읽기</button><button class="btn" id="wproof" title="모든 씬의 대사·나레이션·효과음을 한 화면에서 고치기">대사 교정</button><span class="edsep" aria-hidden="true"></span><button class="ib" id="wundo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button class="ib" id="wredo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button><button class="btn" id="wedit" aria-pressed="false" aria-controls="wtools">미리보기</button></div>
+</div>
+<span class="status edst" id="wst"></span>
+<div class="artcheck" id="artcheck" hidden></div>
+<script>{const w=document.getElementById('wst');let t=0;new MutationObserver(()=>{w.classList.remove('fade');clearTimeout(t);if(w.textContent)t=setTimeout(()=>w.classList.add('fade'),4000)}).observe(w,{childList:true,characterData:true,subtree:true})}</script>
+<div class="edgrid">
+  <aside class="edleft" aria-label="목차">
+    <div class="ltabs" role="tablist" aria-label="왼쪽 패널"><button role="tab" id="ltab-layers" aria-selected="true" aria-controls="wtoc">레이어</button><button role="tab" id="ltab-refs" aria-selected="false" aria-controls="wrefs">레퍼런스</button></div>
+    <nav class="edtree" id="wtoc" aria-label="씬·컷 레이어" role="tabpanel"></nav>
+    <div class="refpanel" id="wrefs" role="tabpanel" aria-label="레퍼런스 검색" hidden></div>
+  </aside>
+  <main class="edcanvas">
+    <div class="reader-top">
+      <input class="wtitle" id="wtitle" aria-label="작품 제목" placeholder="제목 없음">
+      <p class="desc" id="wstat"></p>
+    </div>
+    <div class="reader" id="reader"></div>
+  </main>
+  <aside id="wtools" class="page-editor edright" aria-label="에셋">
+    <button type="button" class="sheet-h" id="wsheet" aria-expanded="false"><span id="wsheett">에셋</span></button>
+    <div class="insp-empty" id="wempty"><b>컷이나 식자를 눌러 보세요</b><span>선택한 것의 속성이 여기 나와요.</span>
+      <dl class="keys"><dt>드래그</dt><dd>식자 옮기기 · 컷 사이 손잡이로 간격</dd><dt>방향키</dt><dd>선택한 식자 1px 이동 (Shift 10px)</dd><dt>Ctrl+Z</dt><dd>실행 취소</dd><dt>Esc</dt><dd>선택 해제</dd></dl></div>
+    <section class="insp" id="wsec-letter" hidden>
+      <form id="wlettertextform" hidden>
+        <div class="insp-h"><span id="wlettertextlabel">문구</span></div>
+        <textarea id="wlettermemo" rows="3" required aria-label="문구"></textarea>
+        <div class="prop"><button class="btn sm" type="button" id="wletteroriginal">작성 문구로</button><span class="grow"></span><button class="btn dark sm" type="submit" id="wletterapply">적용 <kbd>Ctrl+Enter</kbd></button></div>
+      </form>
+      <div id="wballoonstyletools" hidden>
+        <div class="prop"><span>형태</span><span class="balloon-swatch" id="wballoonswatch" aria-hidden="true"></span><select id="wballoonstyle" aria-label="식자 형태"></select></div>
+        <label class="prop" id="wballoonlinklabel" hidden><span>연결</span><input id="wballoonlinked" type="checkbox"> 두 칸 연결</label>
+        <label class="prop" id="wballoontaillabel" hidden><span>꼬리</span><input id="wballoontail" type="checkbox"> 꼬리 표시</label>
+      </div>
+      <div id="wballoon" hidden>
+        <div class="prop"><span>크기</span><input id="wballoonsize" type="range" min="50" max="200" step="1" value="100" aria-label="말풍선 크기"><output id="wballoonvalue">100%</output></div>
+        <div class="prop"><span></span><button class="btn sm" id="wballoonreset">크기·꼬리 초기화</button></div>
+      </div>
+    </section>
+    <section class="insp" id="wsec-cut" hidden>
+      <div class="insp-h"><span>컷</span><select id="wcut" aria-label="편집할 컷"></select></div>
+      <div class="background-controls" id="wbackground" hidden>
+        <div class="prop"><span>배경색</span><input id="wbgcolor" type="color" value="#ffffff" aria-label="배경색"></div>
+        <div class="prop col"><span>아래 전환 질감</span><div class="bg-presets" id="wbgpresets" role="group" aria-label="컷 아래 전환 질감"></div></div>
+        <div class="prop"><span>중간색</span><span class="tmid"><input id="wtmid" type="color" value="#808080" aria-label="전환 중간색"><label class="chk"><input type="checkbox" id="wtmidon"> 쓰기</label></span></div>
+        <div class="prop"><span>중간색 위치</span><input id="wtstop" type="range" min="5" max="95" value="50" aria-label="중간색 위치(위→아래 %)"><output id="wtstopv">50%</output></div>
+        <div class="prop col"><span>배경 이미지 <small>(컷 사이 전환 위에 깔림 · 여러 장면에 다시 쓰기)</small></span><div class="bg-imgs" id="wbgimgs"></div></div>
+        <div class="prop" id="wbgoprow" hidden><span>이미지 진하기</span><input id="wbgop" type="range" min="10" max="100" value="100" aria-label="배경 이미지 진하기"></div>
+        <div class="prop"><span></span><button class="btn sm" id="wpalette">씬 색 한 번에 바꾸기</button></div>
+        <div class="prop" id="wsceneendrow" hidden><span>씬 끝 색</span><select id="wsceneend" aria-label="씬 끝 색"><option value="next">다음 씬 첫 컷 색으로 이어감</option><option value="hold">이 컷 배경색 유지</option><option value="white">흰색으로</option></select></div>
+        <div class="prop"><span></span><button class="btn sm" id="wbgreset">배경 초기화</button></div>
+      </div>
+      <div class="prop"><span>그림 확대</span><span class="zoomrow"><input id="wzoom" type="range" min="100" max="500" step="5" value="100" aria-label="칸 안 그림 확대"><b id="wzoomvalue">100%</b><button class="btn sm" id="wzoomreset">원래대로</button></span></div>
+      <div class="prop col" id="wcutup"><span>컷 업스케일 <small>(지금 보이는 컷 모양대로 잘라서 한 번 키움 · WebUI)</small></span><span class="btnrow"><select id="wcutupk" aria-label="업스케일 배율"><option value="1.5">×1.5</option><option value="2" selected>×2</option><option value="4">×4</option></select><label class="chk" title="키운 뒤 얼굴(1st)·손(2nd)을 ADetailer로 한 번 더"><input type="checkbox" id="wcutupad"> ADetailer</label><button class="btn sm" id="wcutupgo">잘라서 업스케일</button><button class="btn sm" id="wcutupundo" hidden>되돌리기</button></span><small id="wcutupst" class="cutup-st"></small></div>
+      <div class="prop"><span>프레임</span><button class="btn sm" id="wframereset">크기·모양 초기화</button></div>
+      <div class="prop"><span>테두리</span><span class="btnrow"><button class="btn sm" id="wborder" aria-pressed="false">테두리 끄기</button><button class="btn sm" id="wborderall" title="이 컷의 테두리 설정을 모든 씬의 모든 컷에">모든 컷에</button></span></div>
+      <div class="prop"><span>씬 전체에</span><span class="btnrow"><button class="btn sm" id="wfitw" title="이 컷의 폭과 좌우 위치를 같은 씬의 모든 컷에">폭·좌우 맞춤</button><button class="btn sm" id="wfitgap" title="이 컷의 아래 간격을 같은 씬의 모든 컷 사이에">간격 맞춤</button></span></div>
+      <div class="prop col"><span>시퀀스 템플릿 <small>(이 컷부터 몇 컷의 크기·간격·배경·전환·효과선을 저장해 다른 씬에 적용)</small></span><span class="btnrow"><button class="btn sm" id="wtplsave">이 컷부터 저장</button><select id="wtplsel" aria-label="시퀀스 템플릿"></select><button class="btn sm" id="wtplapply">이 컷부터 적용</button></span></div>
+      <div class="prop"><span>식자</span><button class="btn sm" id="wletterreset">이 컷 식자 배치·스타일 초기화</button></div>
+    </section>
+    <details class="insp" id="wimagefx" hidden>
+      <summary>이미지 소재 · 마스크</summary>
+      <div class="prop col"><label for="wimage-add">이미지 소재</label><div class="btnrow"><button type="button" class="btn sm" id="wimage-add">PNG 추가</button><select id="wimage-library" aria-label="등록한 소재"></select><button type="button" class="btn sm" id="wimage-place">이 컷에 놓기</button></div></div>
+      <input type="file" id="wimage-file" accept="image/png,.png" multiple hidden>
+      <label class="prop"><span>편집 대상</span><select id="wimage-target"></select></label>
+      <div id="wimage-transform" hidden>
+        <label class="prop"><span>가로 위치 (%)</span><input type="number" data-image-value="x" min="-50" max="150"></label>
+        <label class="prop"><span>세로 위치 (%)</span><input type="number" data-image-value="y" min="-50" max="150"></label>
+        <label class="prop"><span>크기 (%)</span><input type="number" data-image-value="scale" min="5" max="300"></label>
+        <label class="prop"><span>회전 (°)</span><input type="number" data-image-value="angle" min="-180" max="180"></label>
+        <label class="prop"><span>불투명도 (%)</span><input type="number" data-image-value="opacity" min="0" max="100"></label>
+        <label class="prop"><span>아래 여백까지</span><input type="checkbox" data-image-value="spill"></label>
+        <div class="prop"><button type="button" class="btn sm" id="wimage-copy">다음 컷에 복제</button><button type="button" class="btn sm" id="wimage-remove">컷에서 빼기</button></div>
+      </div>
+      <label class="prop"><span>마스크</span><select id="wimage-mask" data-image-mask="kind"><option value="">없음</option><option value="fade">부드러운 페이드</option><option value="watercolor">수채 경계</option><option value="ink">먹 번짐</option></select></label>
+      <div id="wimage-mask-options" hidden>
+        <label class="prop"><span>투명해지는 쪽</span><select data-image-mask="edge"><option value="bottom">아래</option><option value="top">위</option><option value="left">왼쪽</option><option value="right">오른쪽</option></select></label>
+        <label class="prop"><span>번지는 길이 (%)</span><input type="number" data-image-mask="length" min="5" max="100"></label>
+        <label class="prop"><span>가리는 강도 (%)</span><input type="number" data-image-mask="strength" min="0" max="100"></label>
+      </div>
+      <p id="wimage-status" class="status" role="status"></p>
+    </details>
+    <section class="insp materials" id="wmaterials" hidden>
+      <div class="insp-h"><span>소재</span></div>
+      <div id="wmaterial-variants" class="sfx-variants" hidden></div>
+      <input type="file" id="wmaterial-zip" accept=".zip,application/zip" hidden>
+      <button class="btn sm" id="wmaterial-import">효과음 ZIP 불러오기</button>
+      <button class="btn sm" type="button" id="wmaterial-remove-sfx" hidden>추가한 효과음 삭제</button>
+      <details id="wmaterial-search" hidden>
+        <summary>효과음 검색</summary>
+        <input id="wmaterial-query" type="search" aria-label="효과음 검색" placeholder="또각, 두근, 발걸음">
+        <label><input id="wmaterial-starred" type="checkbox"> 즐겨찾기만</label>
+        <select id="wmaterial-result" aria-label="효과음 선택"></select>
+        <div class="prop"><button class="btn sm" id="wmaterial-add">컷에 넣기</button><button class="btn sm" id="wmaterial-fav" aria-pressed="false">☆ 즐겨찾기</button></div>
+      </details>
+      <div class="prop" hidden><button class="btn sm" data-material-line="focus" aria-pressed="false">집중선</button><button class="btn sm" data-material-line="speed" aria-pressed="false">속도선</button></div>
+      <div id="wmaterial-line-edit" hidden>
+        <div class="prop"><select id="wmaterial-line-kind" aria-label="편집할 효과선"><option value="focus">집중선</option><option value="speed">속도선</option></select><input id="wmaterial-color" type="color" aria-label="효과선 색"><button class="btn sm" id="wmaterial-delete">삭제</button></div>
+        <label class="prop"><span>밀도</span><input id="wmaterial-density" type="range" min="12" max="90" step="1"></label>
+      </div>
+      <p id="wmaterial-status" class="material-status" role="status"></p>
+    </section>
+    <small class="insp-foot">컷을 고르면 테두리에 손잡이가 생겨요. 변을 끌면 크기, 꼭짓점을 끌면 칸 모양(사선)이 바뀌어요. 칸 위에서 Ctrl(⌘)+휠이나 핀치로 그림을 확대하고, 확대한 그림은 끌어서 옮겨요. 컷 사이 손잡이로 간격을 바꾸고, 두 번 클릭하면 기본 간격으로 돌아가요.</small>
+  </aside>
+</div>
+</div>
+
+<div class="view" id="v-db" hidden>
+<div class="wrap" style="max-width:1600px">
+  <h1>데이터베이스</h1>
+  <p class="desc" id="dbdesc">웹툰 연출 DB 시트를 그대로 조회해요.</p>
+  <div class="dbtabs" id="dbtabs"></div>
+  <div class="dbfilter" id="dbfilter"></div>
+  <div class="dbgrid"><div><div class="dbscroll" id="dbscroll"></div></div><aside class="dbside" id="dbside"><p class="empty" style="padding:0">행을 누르면 자세히 보여요</p></aside></div>
+</div>
+</div>
+<div class="menu" id="menu" role="menu" hidden></div>
+
+<div class="toast" id="toast" role="status"></div>
+
+    <dialog id="keydlg" class="keydlg" aria-labelledby="kdt">
+      <form id="keyform" novalidate>
+        <h3 id="kdt"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Claude API 키</h3>
+        <p>Anthropic Claude API 키만 받아요. 키는 <b>api.anthropic.com</b>으로만 전송돼요. 이 페이지는 보안 정책으로 Anthropic·NovelAI와 사이트 비번 중계 서버(Cloudflare Workers)에만 연결할 수 있어요.</p>
+        <label class="klabel" for="kin">API 키</label>
+        <div class="keyrow"><input type="password" id="kin" name="k" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sk-ant-api03-…" aria-describedby="kerr"><button type="button" class="btn" data-act="keyshow" aria-pressed="false">보기</button></div>
+        <p class="kerr" id="kerr" role="alert"></p>
+        <fieldset class="kkeep"><legend>보관</legend>
+          <label><input type="radio" name="keep" value="local" checked> 이 브라우저에 저장</label>
+          <label><input type="radio" name="keep" value="session"> 이 탭을 닫으면 지움</label>
+        </fieldset>
+        <p class="kfoot">모델 Claude Opus 5.5 고정 · 저장 전에 키가 맞는지 Anthropic에 확인해요(토큰 비용 없음) · 키 발급은 Claude Console의 API Keys</p>
+        <div class="acts"><button type="button" class="btn" data-act="keydel" id="keydel">키 지우기</button><span class="grow"></span><button type="button" class="btn" data-act="keycancel">취소</button><button type="submit" class="btn dark" id="keyok">확인하고 저장</button></div>
+      </form>
+    </dialog>
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="filem" accept="image/*" multiple hidden>
+<script src="pass.js"></script>
+<script src="engine.js"></script>
+<script src="grammar.js"></script>
+<script src="prompt.js"></script>
+<script src="nai-stats.js"></script>
+<script src="nai.js"></script>
+<script src="nai-api.js"></script>
+<script src="rough-import.js"></script>
+<script src="layer-fit.js"></script>
+<script src="sfx.js"></script>
+<script src="materials.js"></script>
+<script src="image-materials.js"></script>
+<script src="export.js?v=20261124-embed"></script>
+<script src="sfx-rec.js"></script>
+<script src="sd-db.js"></script>
+<script src="../rough-preview/app.js"></script>
+<script src="studio.js"></script>
+<script src="refs.js"></script>
+<script src="dict.js"></script>
+<script src="workspace.js"></script>
+<script src="edit-plus.js"></script>
+<script src="letter-card.js"></script>
+<script src="scene-view.js"></script>
+<script src="review.js"></script>
+<script src="image-material-controls.js"></script>
+<script src="episodes.js"></script>
+<script src="stepnav.js"></script>
+</body>
+</html>
