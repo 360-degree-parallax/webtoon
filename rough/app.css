@@ -1761,3 +1761,5 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .inp-add{display:inline-flex;gap:6px;align-items:center}#conti .inp-add select{height:32px;border:1px solid var(--tg2,#e5e8eb);border-radius:8px;padding:0 6px;font:inherit;font-size:13px;background:#fff}
 #conti .inp-drop{display:grid;gap:10px;justify-items:center;text-align:center;padding:40px 16px;border:2px dashed #b9dcf5;border-radius:14px;background:#f2f9ff}#conti .inp-drop p{margin:0;color:var(--tg5);font-size:13px}
 #conti [data-inpdrop].drag{outline:2px dashed var(--tb,#3182f6);outline-offset:4px;background:#f2f9ff}
+#conti .inp-cuts .inp-addtile{display:grid;place-items:center;align-content:center;gap:2px;width:64px;height:68px;border:2px dashed #8cc8f0;background:#f2f9ff;color:#1b6fb3;line-height:1.2}#conti .inp-cuts .inp-addtile b{font-size:20px}#conti .inp-cuts .inp-addtile small{position:static;background:none;color:inherit;padding:0;font-size:11px}
+#conti .inp-tools [data-inpadd]{background:#f2f9ff;border-color:#8cc8f0;color:#1b6fb3}
