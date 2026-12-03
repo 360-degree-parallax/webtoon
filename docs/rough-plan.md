@@ -1822,3 +1822,14 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 적용 곳: 그림 작업 SD 마감(「SD로 생성」 · 「설정 통째로 복사」 PNG Info) · 인페인트 ADetailer(LoRA는 인페인트 프롬프트에서) · 편집 컷 업스케일 ADetailer
 - 실제 WebUI로는 돌려 보지 못함(값만 시험). 그래도 원본보다 못하면 다음 후보: 디노이즈 0.35 → 0.25~0.3, 얼굴 모델을 애니용(face_yolov8s 등)으로
 - 코드: `rough/src/app-draw.js`(`sdAdLora` · `sdAdBox` · `SD_AD_PAD`) · `rough/src/app-inpaint.js`
+
+## 204. PNG 정보로 세팅(2026-12-03) 요청: 이미지를 넣으면 그 이미지 메타데이터대로 세팅 · 원본 SD와 툴 결과 차이 분석
+
+- 그림 작업 머리 줄 「PNG 정보로 세팅」: WebUI가 저장한 PNG(tEXt·iTXt 「parameters」, JPEG·WebP는 EXIF UserComment)를 읽음. 캡처·다시 저장한 그림은 정보가 없어 알림
+- 비교 표: 고른 컷에서 툴이 지금 보낼 값(「설정 통째로 복사」와 같은 글)과 원본 PNG 값을 항목마다 나란히(Checkpoint · VAE · Clip skip · Steps · Sampler · Schedule · CFG · Size · Hires · Denoising · ControlNet · ADetailer 1st/2nd · Seed), 다른 칸은 주황. 프롬프트·네거티브는 원본에만/툴에만 있는 태그
+- 「공통 세팅에 적용」: Checkpoint·VAE 이름 · Sampler · Schedule · Steps · CFG · Hires(업스케일러·배율·디노이즈) · ControlNet 전처리기/모델 · ADetailer 모델·confidence(2nd 디노이즈)
+- 「n번 컷에 적용」: 프롬프트·네거티브(직접 고친 프롬프트로) · 크기 · Steps · CFG · Hires 켜기/끄기(새 컷 값 `sdhr`) · 디노이즈 · ControlNet 세기/시작/끝(원본에 없으면 세기 0 = 끔) · ADetailer 켜기/세기/프롬프트 · 「시드도 똑같이」를 켜면 시드
+- ControlNet 세기 0이면 ControlNet을 아예 안 보냄(=끔). 컷 상세 설정에서 0으로 내려도 같음
+- Checkpoint·VAE·Clip skip은 툴이 보내지 않고 WebUI에 걸린 값을 씀(표는 확인용)
+- 실제 WebUI PNG로는 시험하지 못함(A1111 생성 정보 형식으로 만든 PNG로 시험)
+- 코드: `rough/src/app-draw.js`(`pngInfoText` · `sdParseInfo` · `sdMetaRows` · `sdMetaApply`)

@@ -1763,3 +1763,13 @@ body.rimp-on .toast{z-index:2147483600}
 #conti [data-inpdrop].drag{outline:2px dashed var(--tb,#3182f6);outline-offset:4px;background:#f2f9ff}
 #conti .inp-cuts .inp-addtile{display:grid;place-items:center;align-content:center;gap:2px;width:64px;height:68px;border:2px dashed #8cc8f0;background:#f2f9ff;color:#1b6fb3;line-height:1.2}#conti .inp-cuts .inp-addtile b{font-size:20px}#conti .inp-cuts .inp-addtile small{position:static;background:none;color:inherit;padding:0;font-size:11px}
 #conti .inp-tools [data-inpadd]{background:#f2f9ff;border-color:#8cc8f0;color:#1b6fb3}
+/* §204 PNG 생성 정보 비교 */
+#conti .sdmeta{margin:10px 0;padding:12px 14px;border:1px solid #b9dcf5;border-radius:12px;background:#f7fbff;display:grid;gap:8px}
+#conti .sdmeta header{display:flex;gap:8px;align-items:baseline}#conti .sdmeta header small{color:var(--tg5)}
+#conti .sdmeta-to{display:flex;gap:6px;align-items:center;font-size:13px}#conti .sdmeta-to select{height:30px;border-radius:8px;border:1px solid #d5dbe1;padding:0 6px}
+#conti .sdmeta-t{width:100%;border-collapse:collapse;font-size:12.5px}#conti .sdmeta-t th,#conti .sdmeta-t td{padding:5px 8px;border-bottom:1px solid #e5eaf0;text-align:left;vertical-align:top;word-break:break-all}
+#conti .sdmeta-t thead th{color:var(--tg5);font-weight:600}#conti .sdmeta-t tbody th{white-space:nowrap;font-weight:600;width:1%}
+#conti .sdmeta-t tr.diff td{background:#fff4e5}#conti .sdmeta-t tr.diff th{color:#b25e00}#conti .sdmeta-t td small{display:block;color:#8a5300;margin-top:2px}
+#conti .sdmeta-tags{font-size:12.5px}#conti .sdmeta-tags p{margin:4px 0}#conti .sdmeta-tags .a{color:#1b6fb3}#conti .sdmeta-tags .b{color:#b25e00}
+#conti .sdmeta-go{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media (prefers-color-scheme:dark){:root:not([data-scheme=light]) #conti .sdmeta{background:#14202b;border-color:#2b4a63}:root:not([data-scheme=light]) #conti .sdmeta-t tr.diff td{background:#3a2a12}}

@@ -3361,11 +3361,12 @@ const sdpPick=i=>{const k=sdpKey(i);return k<0?null:(SCENES[SCUR].pageEdits||[])
 function setSdp(i,id){const k=sdpKey(i);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(id)ed.sdp=id;else delete ed.sdp;for(const f of SD_PRESET_F)delete ed[f];saveScenes()}
 // 프리셋 + 컷마다 SD 마감 「상세 설정」·「결과 보고 조절하기」로 바꾼 값 — 프리셋에 딸린 값(ControlNet·디노이즈)은 프리셋을 바꾸면 지움
 //   sdcnw·sdcns·sdcne = ControlNet Weight·시작·끝 · sddn = 디노이즈 · sdhrdn = Hires 디노이즈 / sdad(on|off)·sdaddn = ADetailer · sdsteps·sdcfg·sdseed = 컷마다 Steps·CFG·Seed
-var SD_PRESET_F=['sdcnw','sdcns','sdcne','sddn','sdhrdn'],SD_CUT_F=[...SD_PRESET_F,'sdad','sdaddn','sdsteps','sdcfg','sdseed','sdw','sdh','sdup2'];
+var SD_PRESET_F=['sdcnw','sdcns','sdcne','sddn','sdhrdn'],SD_CUT_F=[...SD_PRESET_F,'sdad','sdaddn','sdsteps','sdcfg','sdseed','sdw','sdh','sdup2','sdhr'];
 // §192 SD만: ①이 선화 스케치면 img2img 프리셋(③⑧⑨)도 txt2img + ControlNet(방식 A)으로 — 선화를 바탕 그림으로 쓰면 선이 그대로 남아서. 색이 있는 레퍼런스면 바탕 그림(img2img) 그대로
 const sdpLine=(x,P)=>P&&P.tab==='img2img'&&!P.post&&refMode(x.i)!=='ref'?{...P,tab:'txt2img',hires:true,dn:undefined,dnR:undefined,way:'방식 A',line:true,when:`${P.when} · ① 레퍼런스가 선화라 ControlNet으로 선만 따라 새로 그려요`}:P;
 const sdpBase=x=>sdpLine(x,SDP_BY[sdpPick(x.i)]||SDP_BY[sdAuto(x).id]);
-const sdpOf=x=>{const B=sdpBase(x),e=f=>sdEdit(x.i,f),w=e('sdcnw'),s=e('sdcns'),en=e('sdcne'),d=e('sddn');if(w==null&&s==null&&en==null&&d==null)return B;
+const sdpOf=x=>{const R=sdpOf0(x),h=sdEdit(x.i,'sdhr');let o=h&&R.tab==='txt2img'?{...R,hires:h==='on'}:R;if(o.cn&&!(+o.cn[0]>0))o={...o,cn:null,cnOff:true};return o};  // §204 Hires 켜기/끄기 · ControlNet 세기 0 = 끔
+const sdpOf0=x=>{const B=sdpBase(x),e=f=>sdEdit(x.i,f),w=e('sdcnw'),s=e('sdcns'),en=e('sdcne'),d=e('sddn');if(w==null&&s==null&&en==null&&d==null)return B;
   return{...B,...(B.cn?{cn:[w!=null?+w:B.cn[0],s!=null?+s:B.cn[1],en!=null?+en:B.cn[2]]}:{}),...(d!=null&&B.dn!=null?{dn:+d}:{})}};
 // 공통 세팅 + 이 컷만 바꾼 Steps·CFG·Seed·Hires 디노이즈
 const sdComOf=x=>{const e=f=>sdEdit(x.i,f),o={...SDCOM,seed:-1};for(const [f,k] of [['sdsteps','steps'],['sdcfg','cfg'],['sdseed','seed'],['sdhrdn','hrDn']]){const v=e(f);if(v!=null)o[k]=+v}return o};
@@ -3894,7 +3895,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     <label class="dw-comt"><span>ADetailer 2nd(손) 포지티브 <small>${esc(C.adModel2||'2nd 끔')} · 그림체 꼬리가 뒤에 붙어요</small></span><textarea rows="2" data-sdcom="adHand" spellcheck="false">${esc(C.adHand)}</textarea></label>
     <label class="dw-comt"><span>ADetailer 2nd(손) 네거티브</span><textarea rows="2" data-sdcom="adHandNeg" spellcheck="false">${esc(C.adHandNeg)}</textarea></label>
     <p class="dw-note">체크포인트·VAE는 붙여 넣기로 바꾸지 않아요(모델을 다시 불러와서) — WebUI에서 맞는지 눈으로 확인하세요. <button type="button" class="link" data-sdcomreset>기본값으로</button></p>`;
-  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 레퍼런스가 빈 컷에 차례로 들어가요">레퍼런스 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label></div>
+  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 레퍼런스가 빈 컷에 차례로 들어가요">레퍼런스 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label><label class="link dw-bulk" title="WebUI에서 만든 PNG를 넣으면 생성 정보(PNG Info)를 읽어 툴 값과 비교하고, 그대로 세팅해요">PNG 정보로 세팅<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-sdmeta></label></div>${sdMetaView()}
     <div class="ct-ratio"><label>컷 비율 기준 <select data-ratioref aria-label="컷 비율 기준">${ratioOptions()}</select></label><small>식자·대사는 그림에 넣지 않아요</small></div>
     ${sdBase()?`<p class="dw-ai${SD_CONN.state==='ok'?' ok':''}">SD WebUI: ${SD_CONN.state==='ok'?`<b>연결됨</b> · ${esc(SD_CONN.model||'')}`:SD_CONN.state==='err'?`<span class="ct-warn">${esc(SD_CONN.msg)}</span>`:SD_CONN.state==='busy'?'확인 중…':'연결 확인 전'} <button type="button" class="link" data-sdcheck>연결 확인</button>${SD_CONN.state==='ok'?` <button type="button" class="tpill" data-sdgenall${RUN_ALL.sd?' disabled':''}>모든 컷 SD 마감</button>`:''}</p>`:''}
     ${runAllHtml()}
@@ -4003,6 +4004,93 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     if(t.matches('[data-sddq]')){DW_DQ=t.value;clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,350);return}
     if(t.matches('[data-sdcom]')){const k=t.dataset.sdcom,num=typeof SD_COM_DEF[k]==='number';SDCOM[k]=num&&t.value.trim()!==''&&!isNaN(+t.value)?+t.value:t.value;saveSdCom();clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,700)}});
 })();
+
+// ---------- §204 PNG 정보로 세팅 — WebUI가 PNG에 적어 둔 생성 정보(PNG Info)를 읽어 툴 값과 비교하고 그대로 세팅 ----------
+// PNG: tEXt / iTXt(압축 포함) 「parameters」 · JPEG·WebP: EXIF UserComment(UNICODE·ASCII)
+async function pngInfoText(file){const u8=new Uint8Array(await file.arrayBuffer()),lat=a=>new TextDecoder('latin1').decode(a),utf=a=>new TextDecoder('utf-8').decode(a);
+  if(u8[0]===0x89&&u8[1]===0x50){const dv=new DataView(u8.buffer);let p=8;const out={};
+    while(p+12<=u8.length){const len=dv.getUint32(p),type=lat(u8.subarray(p+4,p+8)),d=u8.subarray(p+8,p+8+len);
+      if(type==='tEXt'){const z=d.indexOf(0);if(z>0)out[lat(d.subarray(0,z))]=utf(d.subarray(z+1))}
+      else if(type==='iTXt'){const z=d.indexOf(0),cf=d[z+1],z2=d.indexOf(0,z+3),z3=d.indexOf(0,z2+1);let t=d.subarray(z3+1);
+        if(cf===1&&typeof DecompressionStream!=='undefined'){try{t=new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())}catch(_){t=new Uint8Array()}}
+        out[lat(d.subarray(0,z))]=utf(t)}
+      else if(type==='IEND')break;p+=12+len}
+    return out.parameters||out.Parameters||Object.values(out).find(v=>/Steps: \d/.test(v))||''}
+  // JPEG·WebP: UserComment
+  const find=(m)=>{outer:for(let k=0;k<u8.length-m.length;k++){for(let j=0;j<m.length;j++)if(u8[k+j]!==m.charCodeAt(j))continue outer;return k}return -1};
+  let k=find('UNICODE\0');if(k>=0){const a=u8.subarray(k+8,Math.min(u8.length,k+8+200000));let t='';for(let j=0;j+1<a.length;j+=2){const c=a[j]<<8|a[j+1];if(!c)break;t+=String.fromCharCode(c)}
+    if(!/Steps: \d/.test(t)){t='';for(let j=0;j+1<a.length;j+=2){const c=a[j]|a[j+1]<<8;if(!c)break;t+=String.fromCharCode(c)}}if(/Steps: \d/.test(t))return t}
+  k=find('ASCII\0\0\0');if(k>=0){const a=u8.subarray(k+8);const z=a.indexOf(0);const t=utf(a.subarray(0,z<0?Math.min(a.length,200000):z));if(/Steps: \d/.test(t))return t}
+  return ''}
+// A1111 parse_generation_parameters 와 같은 규칙
+const SD_RE_PARAM=/\s*(\w[\w \-/]+):\s*("(?:\\.|[^\\"])+"|[^,]*)(?:,|$)/g;
+function sdKV(s){const kv={};for(const m of String(s||'').matchAll(SD_RE_PARAM)){let v=m[2].trim();if(v.length>1&&v[0]==='"'&&v.endsWith('"')){try{v=JSON.parse(v)}catch(_){v=v.slice(1,-1)}}kv[m[1].trim()]=v}return kv}
+function sdParseInfo(t){const lines=String(t||'').replace(/\r/g,'').trim().split('\n');let last=lines.length>1||/Steps: \d/.test(lines[0]||'')?lines[lines.length-1]:'';
+  if((last.match(SD_RE_PARAM)||[]).length<3)last='';else lines.pop();const pos=[],neg=[];let inNeg=false;
+  for(const l of lines){if(l.startsWith('Negative prompt:')){inNeg=true;neg.push(l.slice(16).trim())}else(inNeg?neg:pos).push(l)}
+  const kv=sdKV(last),cn=kv['ControlNet 0']||kv['ControlNet']?sdKV(kv['ControlNet 0']||kv['ControlNet']):null;
+  return{pos:pos.join('\n').trim(),neg:neg.join('\n').trim(),kv,cn,ok:!!last}}
+const sdNoExt=s=>String(s||'').replace(/\s*\[[0-9a-f]+\]\s*$/i,'').replace(/\.(safetensors|ckpt|pt|pth)$/i,'').trim();
+const sdHires=kv=>!!(kv['Hires upscale']||kv['Hires resize']||kv['Hires upscaler']);
+// 툴이 지금 이 컷으로 보낼 값(설정 통째로 복사와 같은 글)을 같은 규칙으로 읽어 비교
+function sdMetaRows(M,x){const P=sdpOf(x),T=sdParseInfo(sdInfo(x,P)),a=M.kv,b=T.kv,ac=M.cn||{},bc=T.cn||{},C=SDCOM,rows=[];
+  const add=(k,va,vb,note)=>rows.push({k,a:va??'',b:vb??'',same:String(va??'').trim().toLowerCase()===String(vb??'').trim().toLowerCase(),note:note||''});
+  add('Checkpoint',sdNoExt(a.Model),sdNoExt(C.ckpt),'툴은 WebUI에 불러 둔 모델을 그대로 씀(값은 확인용)');if(a.VAE||a['Module 1'])add('VAE',sdNoExt(a.VAE||a['Module 1']),sdNoExt(C.vae),'툴은 WebUI 설정을 그대로 씀');
+  if(a['Clip skip'])add('Clip skip',a['Clip skip'],'(WebUI 설정)','툴은 보내지 않음 → WebUI 설정값');
+  for(const k of['Steps','Sampler','Schedule type','CFG scale','Size'])add(k,a[k],b[k]);
+  add('Hires',sdHires(a)?`${a['Hires upscale']?'×'+a['Hires upscale']:a['Hires resize']||''} · ${a['Hires upscaler']||''}`:'끔',sdHires(b)?`${b['Hires upscale']?'×'+b['Hires upscale']:b['Hires resize']||''} · ${b['Hires upscaler']||''}`:'끔');
+  add('Denoising strength',a['Denoising strength'],b['Denoising strength']);
+  add('ControlNet',M.cn?`${ac.Module||''} · ${sdNoExt(ac.Model)} · ${ac.Weight} (${ac['Guidance Start']}~${ac['Guidance End']})`:'끔',T.cn?`${bc.Module||''} · ${sdNoExt(bc.Model)} · ${bc.Weight} (${bc['Guidance Start']}~${bc['Guidance End']})`:'끔',M.cn?'':'원본은 ControlNet 없이 그림 — 툴은 ① 레퍼런스 선을 따라감');
+  add('ADetailer 1st',a['ADetailer model']?`${a['ADetailer model']} · ${a['ADetailer denoising strength']||''}`:'끔',b['ADetailer model']?`${b['ADetailer model']} · ${b['ADetailer denoising strength']||''}`:'끔');
+  add('ADetailer 2nd',a['ADetailer model 2nd']?`${a['ADetailer model 2nd']} · ${a['ADetailer denoising strength 2nd']||''}`:'끔',b['ADetailer model 2nd']?`${b['ADetailer model 2nd']} · ${b['ADetailer denoising strength 2nd']||''}`:'끔');
+  if(a.Seed)add('Seed',a.Seed,b.Seed||'-1(무작위)','같은 그림을 다시 뽑으려면 시드도 같게');
+  const tg=s=>new Set(sdTags(s).map(sdName)),pa=tg(M.pos),pb=tg(T.pos),na=tg(M.neg),nb=tg(T.neg);
+  const only=(A,B)=>[...A].filter(t=>!B.has(t));
+  return{rows,tags:{posA:only(pa,pb),posB:only(pb,pa),negA:only(na,nb),negB:only(nb,na)},T}}
+var SD_META=null;  // {name,info,M,to,seed}
+async function sdMetaLoad(file){const t=await pngInfoText(file);if(!t){toast('이 그림에서 생성 정보를 못 찾았어요 · WebUI가 저장한 PNG 원본을 넣어 주세요(캡처·다시 저장한 그림은 정보가 없어요)',4500);return false}
+  const M=sdParseInfo(t);if(!M.ok){toast('생성 정보 모양을 읽지 못했어요',3500);return false}
+  SD_META={name:file.name||'그림',info:t,M,to:CT_CUR>=0?CT_CUR:0,seed:false};renderConti();
+  setTimeout(()=>document.querySelector('#conti .sdmeta')?.scrollIntoView({block:'nearest'}),50);return true}
+function sdMetaView(){if(!SD_META)return '';const L=naiCuts();if(!L.length)return '';const x=L.find(q=>q.i===SD_META.to)||L[0];SD_META.to=x.i;const R=sdMetaRows(SD_META.M,x),nd=R.rows.filter(r=>!r.same).length;
+  const tagl=(a,c)=>a.length?`<span class="${c}">${a.slice(0,40).map(esc).join(', ')}${a.length>40?` … 외 ${a.length-40}`:''}</span>`:'<small>없음</small>';
+  return `<section class="sdmeta" aria-label="PNG 생성 정보 비교"><header><b>PNG 생성 정보</b><small>${esc(SD_META.name)} · 다른 값 ${nd}개</small><span class="grow"></span><button type="button" class="link" data-sdmetaclose>닫기</button></header>
+    <label class="sdmeta-to"><span>비교할 컷</span><select data-sdmetato>${L.map(q=>`<option value="${q.i}"${q.i===x.i?' selected':''}>${q.i+1}번 컷</option>`).join('')}</select></label>
+    <table class="sdmeta-t"><thead><tr><th>항목</th><th>원본 PNG</th><th>지금 툴</th></tr></thead><tbody>${R.rows.map(r=>`<tr class="${r.same?'':'diff'}"><th>${esc(r.k)}</th><td>${esc(String(r.a))}</td><td>${esc(String(r.b))}${r.note&&!r.same?`<small>${esc(r.note)}</small>`:''}</td></tr>`).join('')}</tbody></table>
+    <details class="sdmeta-tags"${R.tags.posA.length+R.tags.posB.length?' open':''}><summary>프롬프트 태그 차이 · 원본에만 ${R.tags.posA.length} · 툴에만 ${R.tags.posB.length} / 네거티브 원본에만 ${R.tags.negA.length} · 툴에만 ${R.tags.negB.length}</summary>
+      <p><b>원본에만</b> ${tagl(R.tags.posA,'a')}</p><p><b>툴에만</b> ${tagl(R.tags.posB,'b')}</p><p><b>네거티브 원본에만</b> ${tagl(R.tags.negA,'a')}</p><p><b>네거티브 툴에만</b> ${tagl(R.tags.negB,'b')}</p></details>
+    <div class="sdmeta-go"><label class="inp-chk"><input type="checkbox" data-sdmetaseed${SD_META.seed?' checked':''}> 시드도 똑같이(같은 그림 다시 뽑기)</label><span class="grow"></span>
+      <button type="button" class="tpill" data-sdmetaapply="com" title="Sampler·Schedule·Steps·CFG·Hires·ControlNet 전처리기/모델·ADetailer 모델 — 모든 컷에">공통 세팅에 적용</button>
+      <button type="button" class="tpill" data-sdmetaapply="cut" title="프롬프트·네거티브·크기·Steps·CFG·Hires 켜기/끄기·ControlNet 세기(없으면 끔)·ADetailer 켜기/세기/프롬프트 — 이 컷만">${x.i+1}번 컷에 적용</button>
+      <button type="button" class="tpill done" data-sdmetaapply="both">둘 다 적용</button></div></section>`}
+function sdMetaApply(mode){if(!SD_META)return;const{M,to:i}=SD_META,a=M.kv,c=M.cn,C=SDCOM,hr=sdHires(a),num=v=>v!==''&&v!=null&&!isNaN(+v);const done=[];
+  if(mode!=='cut'){const set=(k,v)=>{if(v==null||v==='')return;C[k]=typeof SD_COM_DEF[k]==='number'&&num(v)?+v:v};
+    if(a.Model)set('ckpt',/\.(safetensors|ckpt)$/i.test(a.Model)?a.Model:a.Model+'.safetensors');if(a.VAE)set('vae',a.VAE);
+    set('sampler',a.Sampler);set('sched',a['Schedule type']);set('steps',a.Steps);set('cfg',a['CFG scale']);
+    if(hr){set('hrUp',a['Hires upscaler']);if(a['Hires upscale'])set('hrScale',a['Hires upscale']);set('hrDn',a['Denoising strength'])}
+    if(c){set('cnMod',c.Module);if(c.Model)set('cnModel',sdNoExt(c.Model))}
+    if(a['ADetailer model']){set('adModel',a['ADetailer model']);set('adConf',a['ADetailer confidence'])}
+    if(a['ADetailer model 2nd']){set('adModel2',a['ADetailer model 2nd']);set('adConf2',a['ADetailer confidence 2nd']);set('adDn2',a['ADetailer denoising strength 2nd'])}
+    saveSdCom();done.push('공통 세팅')}
+  if(mode!=='com'){const se=(f,v)=>setSdEdit(i,f,v);
+    if(M.pos)setPromptEdit(i,'sdpos',null,M.pos);if(M.neg)setPromptEdit(i,'sdneg',null,M.neg);
+    const sz=String(a.Size||'').match(/^(\d+)x(\d+)$/);if(sz){se('sdw',+sz[1]);se('sdh',+sz[2])}
+    if(num(a.Steps))se('sdsteps',+a.Steps);if(num(a['CFG scale']))se('sdcfg',+a['CFG scale']);
+    se('sdhr',hr?'on':'off');if(hr&&num(a['Denoising strength']))se('sdhrdn',+a['Denoising strength']);else if(!hr&&num(a['Denoising strength']))se('sddn',+a['Denoising strength']);
+    if(c){se('sdcnw',num(c.Weight)?+c.Weight:null);se('sdcns',num(c['Guidance Start'])?+c['Guidance Start']:null);se('sdcne',num(c['Guidance End'])?+c['Guidance End']:null)}else se('sdcnw',0);
+    if(a['ADetailer model']){se('sdad','on');if(num(a['ADetailer denoising strength']))se('sdaddn',+a['ADetailer denoising strength']);if(a['ADetailer prompt'])setPromptEdit(i,'sdad',null,a['ADetailer prompt'])}else se('sdad','off');
+    se('sdseed',SD_META.seed&&num(a.Seed)?+a.Seed:null);done.push(`${i+1}번 컷`)}
+  CT_CUR=i;renderConti();toast(`PNG 생성 정보를 ${done.join(' · ')}에 넣었어요 · 표에서 남은 차이를 확인하세요`,3500)}
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest?.('#conti'))return;
+  if(t.matches('[data-sdmeta]')){const f=t.files?.[0];t.value='';if(f)sdMetaLoad(f);return}
+  if(t.matches('[data-sdmetato]')){if(SD_META){SD_META.to=+t.value;renderConti()}return}
+  if(t.matches('[data-sdmetaseed]')){if(SD_META)SD_META.seed=t.checked}});
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest?.('#conti .sdmeta'))return;
+  if(t.closest('[data-sdmetaclose]')){SD_META=null;renderConti();return}
+  const ap=t.closest('[data-sdmetaapply]');if(ap)sdMetaApply(ap.dataset.sdmetaapply)});
+// 그림 작업 화면에 PNG를 끌어 놓을 때 「PNG 정보로 세팅」 칸 위면 읽기
+document.addEventListener('drop',e=>{const z=e.target.closest?.('#conti .sdmeta,#conti [data-sdmetadrop]');if(!z)return;const f=[...(e.dataTransfer?.files||[])][0];if(!f)return;e.preventDefault();sdMetaLoad(f)});
+document.addEventListener('dragover',e=>{if(e.target.closest?.('#conti .sdmeta,#conti [data-sdmetadrop]'))e.preventDefault()});
 
 // ---------- §191 콘티 인페인트 탭 — 컷 그림에 마스크를 칠하고 WebUI로 그 부분만 다시 그림 · 크기는 원본 그대로 · 결과는 콘티 ③(컷 그림)에 ----------
 // 흐름: 컷 고르기 → 붓으로 마스크 → 프롬프트·디노이즈 → 「인페인트」(WebUI img2img · Only masked) → 후보 중 고르기 → 「콘티에 넣기」
