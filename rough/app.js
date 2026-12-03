@@ -4029,26 +4029,43 @@ async function inpUpscale(k){if(INP.busy||!INP.img)return;if(!(sdBase()&&SD_CONN
   catch(e){toast(e.message,4500)}finally{INP.busy=false;INP.prog='';renderConti()}}
 const INP_DN=[[0.3,'낮음','모양은 그대로 · 색·선만'],[0.45,'중간','보통'],[0.6,'높음','모양까지 바꿈']];
 // 이 컷의 원본 그림: ③ SD 마감(콘티 컷 그림)
-const inpSrcOf=i=>{const f=dImg(i,'final');return f?{rec:f,kind:'final'}:null};
+// §202 직접 넣은 그림(INP.file · 컷 id별 · 이 창에서만)이 있으면 그것을 먼저 — ③이 없는 컷도 인페인트
+INP.file={};const inpFileKey=i=>cutId(SCENES[SCUR].id,i);
+const inpSrcOf=i=>{const u=INP.file[inpFileKey(i)];if(u)return u;const f=dImg(i,'final');return f?{rec:f,kind:'final'}:null};
 const inpCuts=()=>naiCuts().filter(x=>inpSrcOf(x.i));
+// 그림 직접 넣기(파일 고르기 · 끌어 놓기 · 붙여넣기) → 그 컷의 인페인트 바탕 + 결과 1(「넣은 그림」)로 · 바로 「컷으로 내보내기」·「파일로 받기」 가능
+async function inpAddFile(file,i){if(!file||!/^image\//.test(file.type)){toast('그림 파일만 넣을 수 있어요');return}if(INP.busy)return;
+  if(i==null||i<0)i=INP.i>=0?INP.i:(naiCuts()[0]?.i??-1);if(i<0){toast('먼저 씬에서 컷을 만들어 주세요');return}
+  const url=URL.createObjectURL(file);let im;try{im=await inpLoadImg(url)}catch(e){toast(e.message);return}
+  const blob=file.type==='image/png'?file:await new Promise(ok=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);c.toBlob(ok,'image/png')});
+  INP.file[inpFileKey(i)]={rec:{src:url,orig:blob},kind:'file'};CT_CUR=i;
+  Object.assign(INP,{i,src:INP.file[inpFileKey(i)],img:im,w:im.naturalWidth,h:im.naturalHeight,strokes:[],redo:[],res:[{im,url,blob,dn:'넣은 그림'}],pick:0,basek:undefined,lastMask:null,up:null,prev:null,prevAt:null,sent:null,to:null,prompt:null,neg:null,cmp:false});
+  const m=document.createElement('canvas');m.width=INP.w;m.height=INP.h;INP.mask=m;INP.size=Math.max(8,Math.round(Math.min(INP.w,INP.h)/24));renderConti();
+  toast(`${i+1}번 컷에 그림을 넣었어요 · ${INP.w}×${INP.h} · 칠해서 인페인트하거나 바로 「컷으로 내보내기」·「파일로 받기」`,3200)}
+const inpAddBtn=(i,t)=>`<button type="button" class="tpill" data-inpadd="${i}"${INP.busy?' disabled':''} title="내 컴퓨터의 그림을 이 창에 넣어요 · 끌어 놓기 · Ctrl+V도 돼요">${t}</button>`;
+const inpFileInput='<input type="file" accept="image/*" data-inpfile hidden>';
 function inpLoadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('그림을 읽지 못했어요'));im.src=src instanceof Blob?URL.createObjectURL(src):src})}
 // 컷 고르기 — 마스크·후보는 컷마다 새로
 async function inpPick(i){if(INP.busy)return;const s=inpSrcOf(i);if(!s)return;CT_CUR=i;
   Object.assign(INP,{i,src:s,img:null,strokes:[],redo:[],res:[],pick:-1,lastMask:null,up:null,prev:null,prevAt:null,sent:null,to:null,prompt:null,neg:null,cmp:false});renderConti();
   try{const im=await inpLoadImg(s.rec.orig instanceof Blob?s.rec.orig:s.rec.src);if(INP.i!==i)return;INP.img=im;INP.w=im.naturalWidth;INP.h=im.naturalHeight;
     const m=document.createElement('canvas');m.width=INP.w;m.height=INP.h;INP.mask=m;INP.size=Math.max(8,Math.round(Math.min(INP.w,INP.h)/24));renderConti()}catch(e){toast(e.message)}}
-function inpView(L){const C=inpCuts();
-  if(!C.length)return '<p class="empty">인페인트할 그림이 없어요 · 「그림 작업」에서 ③ SD 마감을 먼저 만들어 주세요</p>';
+function inpView(L){const C=inpCuts(),A=naiCuts();
+  if(!A.length)return '<p class="empty">컷이 없어요 · 씬에서 컷을 먼저 만들어 주세요</p>';
+  if(!C.length){const j=(A.find(x=>x.i===CT_CUR)||A[0]).i;return `<section class="inp" aria-label="콘티 인페인트">${inpFileInput}
+    <div class="inp-drop" data-inpdrop><b>인페인트할 그림이 없어요</b><p>「그림 작업」에서 ③ SD 마감을 만들거나, 고칠 그림을 바로 넣어 주세요 · 끌어 놓기 · Ctrl+V도 돼요</p>
+      <label class="inp-to"><span>넣을 컷</span><select data-inpaddto aria-label="그림을 넣을 컷">${A.map(q=>`<option value="${q.i}"${q.i===j?' selected':''}>${q.i+1}번 컷</option>`).join('')}</select></label>${inpAddBtn(j,'그림 넣기')}</div></section>`}
   if(INP.i<0||!inpSrcOf(INP.i)){const j=C.find(x=>x.i===CT_CUR)||C[0];setTimeout(()=>inpPick(j.i));return '<p class="empty">그림을 여는 중…</p>'}
   const i=INP.i,x=naiCuts().find(q=>q.i===i),P=x?sdpOf(x):null,f=x?sdFin(x,P):null,K=x?kitOf(x.o.who||(x.o.layerCast||[])[0]?.name||''):null;
   if(INP.prompt==null&&f)INP.prompt=f.pos;if(INP.neg==null&&f)INP.neg=f.neg;
   const con=sdBase()&&SD_CONN.state==='ok',has=INP.strokes.some(s=>s.m==='b'),R=INP.res[INP.pick];
-  const strip=`<div class="inp-cuts" role="listbox" aria-label="인페인트할 컷">${C.map(q=>{const s=inpSrcOf(q.i);return `<button type="button" role="option" data-inpcut="${q.i}" aria-selected="${q.i===i}"${INP.busy?' disabled':''} title="컷 ${q.i+1}${s.kind==='draft'?' · ② 초안(③ 없음)':''}"><img src="${s.rec.src}" alt=""><small>${q.i+1}${s.kind==='draft'?' 초안':''}</small></button>`}).join('')}</div>`;
+  const strip=`<div class="inp-cuts" role="listbox" aria-label="인페인트할 컷">${C.map(q=>{const s=inpSrcOf(q.i);return `<button type="button" role="option" data-inpcut="${q.i}" aria-selected="${q.i===i}"${INP.busy?' disabled':''} title="컷 ${q.i+1}${s.kind==='draft'?' · ② 초안(③ 없음)':s.kind==='file'?' · 직접 넣은 그림':''}"><img src="${s.rec.src}" alt=""><small>${q.i+1}${s.kind==='draft'?' 초안':s.kind==='file'?' 넣음':''}</small></button>`}).join('')}</div>`;
   const quick=[['cut','컷 프롬프트',f?.pos],...(K?.inpaint?[['eye','눈',K.inpaint.eye],['mouth','입',K.inpaint.mouth],['neck','목 이음새',K.inpaint.neck]]:[])].filter(q=>q[2]);
   const dnb=INP_DN.map(([v,t,ti])=>`<button type="button" role="radio" data-inpdn="${v}" aria-checked="${Math.abs(INP.dn-v)<.001}" title="${ti}">${t} <small>${v}</small></button>`).join('');
   const res=INP.res.length?`<div class="inp-res"><b>결과 ${INP.res.length}개</b><div class="inp-resl">${INP.res.map((r,k)=>`<button type="button" data-inpres="${k}" aria-pressed="${k===INP.pick}" title="결과 ${k+1} · 디노이즈 ${r.dn}"><img src="${r.url}" alt="결과 ${k+1}"></button>`).join('')}<button type="button" data-inpres="-1" aria-pressed="${INP.pick<0}" title="원본">원본</button></div></div>`:'';
-  return `<section class="inp" aria-label="콘티 인페인트">
-    <div class="inp-head"><div><h3>콘티 인페인트</h3><p>고칠 곳을 붓으로 칠하면 그 부분만 다시 그려요 · 크기는 원본 그대로 <b>${INP.w||'…'}×${INP.h||'…'}</b> · 결과는 이 컷의 콘티 그림(③)으로 들어가요</p></div>${con?'':`<p class="inp-warn">SD WebUI가 연결돼 있지 않아요 · 「그림 작업」 탭 맨 위 SD 공통 세팅에서 「연결 확인」</p>`}</div>
+  const add=`<span class="inp-add"><select data-inpaddto aria-label="그림을 넣을 컷"${INP.busy?' disabled':''}>${A.map(q=>`<option value="${q.i}"${q.i===i?' selected':''}>${q.i+1}번 컷${inpSrcOf(q.i)?'':' (그림 없음)'}</option>`).join('')}</select>${inpAddBtn(i,'그림 넣기')}</span>`;
+  return `<section class="inp" aria-label="콘티 인페인트" data-inpdrop>${inpFileInput}
+    <div class="inp-head"><div><h3>콘티 인페인트</h3><p>고칠 곳을 붓으로 칠하면 그 부분만 다시 그려요 · 크기는 원본 그대로 <b>${INP.w||'…'}×${INP.h||'…'}</b> · 결과는 이 컷의 콘티 그림(③)으로 들어가요</p></div>${con?'':`<p class="inp-warn">SD WebUI가 연결돼 있지 않아요 · 「그림 작업」 탭 맨 위 SD 공통 세팅에서 「연결 확인」</p>`}${add}</div>
     ${strip}
     <div class="inp-body">
       <div class="inp-canvasw"><div class="inp-tools" role="toolbar" aria-label="마스크 도구">
@@ -4125,12 +4142,13 @@ async function inpStop(){if(!INP.busy)return;INP.stop=true;try{const g=await sdA
 // 콘티(③ 컷 그림)에 넣기 — 원본 크기 PNG를 record.orig로, 화면 그림은 줄여서 · 넣기 전 그림은 기억해서 되돌리기
 async function inpApply(){const R=INP.res[INP.pick];if(!R)return;const i=INP.to??INP.i,old=dImg(i,'final');if(i!==INP.i&&old&&!confirm(`${i+1}번 컷 그림을 이 결과로 바꿀까요? (내보내기 전 그림은 「되돌리기」로 돌릴 수 있어요)`))return;
   INP.prev=old?{...old}:{none:true};const f=new File([R.blob],`cut-${i+1}-inpaint.png`,{type:'image/png'});const up=INP.up?Math.round((INP.src?.rec?.up||1)*INP.up*100)/100:old?.up;f.naiOrig={w:INP.w,h:INP.h,...(up?{up}:{})};
-  await attachCut(f,i);if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 ③ · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
+  await attachCut(f,i);delete INP.file[inpFileKey(i)];if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 ③ · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
   const s=inpSrcOf(i);INP.src=s;INP.img=R.im;INP.res=[];INP.pick=-1;INP.basek=undefined;INP.strokes=[];INP.redo=[];inpRedrawMask();renderConti()}
 async function inpRevert(){const p=INP.prev,i=INP.prevAt??INP.i;if(!p)return;if(!confirm(`${i+1}번 컷 그림을 내보내기 전으로 되돌릴까요?`))return;
   const id=cutId(SCENES[SCUR].id,i);if(p.none){delete IMG.cut[id];idb.del(id)}else{IMG.cut[id]=p;await idb.put(p)}INP.prev=null;INP.sent=null;if(typeof rerenderCuts==='function')rerenderCuts();if(i!==INP.i){renderConti();toast('되돌렸어요');return}const j=i;INP.i=-1;await inpPick(j);toast('되돌렸어요')}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest('#conti .inp'))return;
   const c=t.closest('[data-inpcut]');if(c){inpPick(+c.dataset.inpcut);return}
+  const ad=t.closest('[data-inpadd]');if(ad){const sel=document.querySelector('#conti [data-inpaddto]'),fi=document.querySelector('#conti [data-inpfile]');INP.addTo=sel?+sel.value:+ad.dataset.inpadd;if(fi){fi.value='';fi.click()}return}
   const ub=t.closest('[data-inpup]');if(ub){inpUpscale(+ub.dataset.inpup);return}
   const tl=t.closest('[data-inptool]');if(tl){INP.tool=tl.dataset.inptool;document.querySelectorAll('#conti [data-inptool]').forEach(b=>b.setAttribute('aria-checked',b===tl));return}
   if(t.closest('[data-inpundo]')){const s=INP.strokes.pop();if(s)INP.redo.push(s);inpRedrawMask();inpPaint();inpToolsSync();return}
@@ -4153,10 +4171,18 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest
   if(t.matches('[data-inpnum]')){INP[t.dataset.inpnum]=Math.max(0,+t.value||0);return}
   if(t.matches('[data-inpshow]')){INP.show=t.checked;inpPaint()}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#conti .inp'))return;
+  if(t.matches('[data-inpfile]')){const f=t.files?.[0];if(f)inpAddFile(f,INP.addTo);return}  // §202
+  if(t.matches('[data-inpaddto]')){INP.addTo=+t.value;return}
   if(t.matches('[data-inpto]')){INP.to=+t.value===INP.i?null:+t.value;return}
   if(t.matches('[data-inpad]')){INP.ad[t.dataset.inpad]=t.checked;inpAdSave();renderConti();return}
   if(t.matches('[data-inpadn]')){INP.ad.dn=Math.round(+t.value*100)/100;inpAdSave();renderConti();return}
   if(t.matches('[data-inpf]')&&koHas(t.value)){const f=t.dataset.inpf;koField(t.value).then(r=>{INP[f]=r.text;t.value=r.text;toast(koNote(r),3200)})}});  // §193 한글로 적으면 칸을 벗어날 때 태그로
+// §202 그림 끌어 놓기 · 붙여넣기(인페인트 탭에서)
+document.addEventListener('dragover',e=>{const z=e.target.closest?.('#conti [data-inpdrop]');if(!z||![...(e.dataTransfer?.types||[])].includes('Files'))return;e.preventDefault();z.classList.add('drag')});
+document.addEventListener('dragleave',e=>{const z=e.target.closest?.('#conti [data-inpdrop]');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drag')});
+document.addEventListener('drop',e=>{const z=e.target.closest?.('#conti [data-inpdrop]');if(!z)return;const f=[...(e.dataTransfer?.files||[])].find(x=>/^image\//.test(x.type));z.classList.remove('drag');if(!f)return;e.preventDefault();const sel=document.querySelector('#conti [data-inpaddto]');inpAddFile(f,sel?+sel.value:INP.i)});
+document.addEventListener('paste',e=>{if(typeof CT_TAB==='undefined'||CT_TAB!=='inpaint'||!document.querySelector('#conti .inp')||e.target.closest?.('input,textarea,[contenteditable]'))return;
+  const f=[...(e.clipboardData?.items||[])].find(x=>x.kind==='file'&&/^image\//.test(x.type))?.getAsFile();if(!f)return;e.preventDefault();const sel=document.querySelector('#conti [data-inpaddto]');inpAddFile(f,sel?+sel.value:INP.i)});
 // 단축키: B 붓 · E 지우개 · [ ] 크기 · Ctrl+Z 되돌리기
 document.addEventListener('keydown',e=>{if(typeof CT_TAB==='undefined'||CT_TAB!=='inpaint'||!document.querySelector('#conti .inp')||e.target.closest?.('input,textarea,select,[contenteditable],dialog'))return;const k=e.key;
   if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){e.preventDefault();e.stopPropagation();document.querySelector(e.shiftKey?'#conti [data-inpredo]':'#conti [data-inpundo]')?.click();return}

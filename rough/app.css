@@ -1757,3 +1757,7 @@ body.rimp-on .toast{z-index:2147483600}
 /* §200 편집 컷 업스케일 */
 .cutup-st{display:block;color:var(--tg5,#6b7280);font-size:12px;margin-top:4px}.cutup-st:empty{display:none}
 .ctxbar .cb-up{display:inline-flex;align-items:center;gap:4px}.ctxbar .cb-up select{font:inherit;height:28px;border-radius:7px}.ctxbar .cb-up label.cb{display:inline-flex;align-items:center;gap:4px}
+/* §202 인페인트 그림 직접 넣기 */
+#conti .inp-add{display:inline-flex;gap:6px;align-items:center}#conti .inp-add select{height:32px;border:1px solid var(--tg2,#e5e8eb);border-radius:8px;padding:0 6px;font:inherit;font-size:13px;background:#fff}
+#conti .inp-drop{display:grid;gap:10px;justify-items:center;text-align:center;padding:40px 16px;border:2px dashed #b9dcf5;border-radius:14px;background:#f2f9ff}#conti .inp-drop p{margin:0;color:var(--tg5);font-size:13px}
+#conti [data-inpdrop].drag{outline:2px dashed var(--tb,#3182f6);outline-offset:4px;background:#f2f9ff}
