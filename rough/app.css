@@ -1627,3 +1627,47 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-apirow{display:flex;gap:8px}#conti .dw-apirow input{flex:1;min-width:0;box-sizing:border-box;height:40px;padding:0 12px;border:0;border-radius:10px;background:var(--tg1);color:var(--tg9);font:14px var(--font)}#conti .dw-apirow .tpill{height:40px;white-space:nowrap}
 #conti .dw-ai .tpill{height:32px;font-size:13.5px;padding:0 12px;margin-left:6px}
 #conti .tpill.ct-up{height:28px;font-size:12.5px;padding:0 10px;white-space:nowrap}
+
+/* ===== 콘티 한 화면(§175): 단계 고르기 · 진행 · 모션 ===== */
+#conti{interpolate-size:allow-keywords}
+#conti .cv-head .ct-hrow{flex-wrap:wrap;gap:6px 12px}
+#conti .cv-steps{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 12px;padding:0}
+#conti .cv-steps li{position:relative;display:flex;align-items:center;gap:10px;padding:12px 14px 16px;border-radius:14px;background:var(--tcard);overflow:hidden}
+#conti .cv-sn{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:13px;background:var(--tg1);color:var(--tg5);font:700 13px var(--font);transition:background .3s,color .3s}
+#conti .cv-steps li.on .cv-sn{background:var(--tb50);color:var(--tb)}#conti .cv-steps li.done .cv-sn{background:var(--tb);color:var(--tbt)}
+#conti .cv-st{display:flex;flex-direction:column;min-width:0}#conti .cv-st b{font-size:14px;color:var(--tg9)}#conti .cv-st small{font-size:12.5px;color:var(--tg5);font-variant-numeric:tabular-nums}
+#conti .cv-bar{position:absolute;left:14px;right:14px;bottom:8px;height:3px;border-radius:2px;background:var(--tg1);overflow:hidden}#conti .cv-bar i{display:block;height:100%;border-radius:2px;background:var(--tb);transition:width .6s cubic-bezier(.2,.9,.2,1)}
+#conti .cv-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px}#conti .cv-acts .dw-bulk{margin-left:4px}
+/* 미끄러지는 알약(세그먼트) */
+#conti .cv-seg{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));padding:4px;border-radius:12px;background:var(--tg1);isolation:isolate}
+#conti .cv-ind{position:absolute;z-index:-1;top:4px;left:4px;bottom:4px;width:calc((100% - 8px)/var(--n));border-radius:9px;background:var(--tcard);box-shadow:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.04);transform:translateX(calc(var(--k)*100%));transition:transform .42s cubic-bezier(.22,1.2,.36,1)}
+#conti .cv-seg button{display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border:0;background:none;border-radius:9px;font:600 14px var(--font);color:var(--tg5);cursor:pointer;transition:color .25s}
+#conti .cv-seg button[aria-selected="true"]{color:var(--tg9)}#conti .cv-seg button:active{transform:scale(.97)}
+#conti .cv-dot{width:7px;height:7px;border-radius:50%;background:var(--tg2);transition:background .3s,transform .3s}#conti .cv-dot.ok{background:var(--tb)}
+#conti .ucard>.cv-seg{max-width:440px;margin:2px 0 18px}
+#conti .cv-nav{flex-wrap:wrap;gap:10px 14px}#conti .cv-nav .cv-seg{flex:0 0 auto;width:300px}#conti .cv-nav .ct-dots{flex:1 1 160px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px}#conti .cv-nav .ct-dots::-webkit-scrollbar{display:none}#conti .cv-nav .ct-dot{flex:none}#conti .cv-nav .cv-seg button{height:30px;font-size:13px}
+/* 단계 몸통이 떠오름 · 카드가 차례로 */
+@keyframes cvIn{from{opacity:0;transform:translateY(10px) scale(.992);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+@keyframes cvRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+#conti .cv-panel.enter{animation:cvIn .42s cubic-bezier(.2,.9,.2,1) both}
+#conti.cv-in .ucard{animation:cvRise .55s cubic-bezier(.2,.9,.2,1) both;animation-delay:calc(var(--d,0)*55ms)}
+/* 접는 칸이 부드럽게 열림(지원 브라우저) */
+#conti details::details-content{block-size:0;overflow-y:clip;transition:block-size .34s cubic-bezier(.2,.9,.2,1),content-visibility .34s allow-discrete}
+#conti details[open]::details-content{block-size:auto}
+#conti .dw-det>summary::after{transition:transform .3s cubic-bezier(.22,1.2,.36,1)}
+#conti .ucard{transition:box-shadow .25s}
+/* 인페인트 단계: 왼쪽 마감 그림 · 오른쪽 후보정 */
+#conti .cv-inp{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}#conti .cv-inpimg .dw-drop.drop{max-height:520px}
+#conti .cv-tools .ct-ratio{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 10px;font-size:13.5px;color:var(--tg7)}
+@media(max-width:900px){#conti .cv-inp{grid-template-columns:1fr}}
+@media(max-width:640px){#conti .cv-steps{gap:6px}#conti .cv-steps li{padding:10px 10px 14px;gap:8px}#conti .cv-sn{width:22px;height:22px;font-size:12px}#conti .cv-st b{font-size:13px}
+  #conti .cv-nav .cv-seg{width:100%}#conti .ucard>.cv-seg{max-width:none}}
+@media(prefers-reduced-motion:reduce){#conti .cv-ind,#conti .cv-bar i{transition:none}#conti .cv-panel.enter,#conti.cv-in .ucard{animation:none}#conti details::details-content{transition:none}}
+/* 작화 설정: 닫아서 잠금 */
+.artcard.locked>:not(.art-h){display:none!important}
+.artcard.locked{padding-top:14px!important;padding-bottom:14px!important}
+.artcard.locked .art-h [data-act="artgen"]{display:none}
+.artcard .art-sum{font-size:13px;color:var(--tg5,#8b95a1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:45%}
+.artcard .art-lock{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;border-radius:10px;background:var(--tg1,#f2f4f6);color:var(--tg7,#4e5968);font:600 13.5px var(--font);cursor:pointer}
+.artcard .art-lock .art-shackle{transition:transform .3s cubic-bezier(.22,1.2,.36,1);transform-origin:16px 11px}
+.artcard:not(.locked) .art-lock .art-shackle{transform:translateY(-3px) rotate(18deg)}
