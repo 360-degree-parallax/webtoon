@@ -310,7 +310,9 @@
         <div class="prop"><span></span><button class="btn sm" id="wbgreset">배경 초기화</button></div>
       </div>
       <div class="prop"><span>그림 확대</span><span class="zoomrow"><input id="wzoom" type="range" min="100" max="500" step="5" value="100" aria-label="칸 안 그림 확대"><b id="wzoomvalue">100%</b><button class="btn sm" id="wzoomreset">원래대로</button></span></div>
+      <div class="prop col" id="wcutup"><span>컷 업스케일 <small>(지금 보이는 컷 모양대로 잘라서 한 번 키움 · WebUI)</small></span><span class="btnrow"><select id="wcutupk" aria-label="업스케일 배율"><option value="1.5">×1.5</option><option value="2" selected>×2</option><option value="4">×4</option></select><label class="chk" title="키운 뒤 얼굴(1st)·손(2nd)을 ADetailer로 한 번 더"><input type="checkbox" id="wcutupad"> ADetailer</label><button class="btn sm" id="wcutupgo">잘라서 업스케일</button><button class="btn sm" id="wcutupundo" hidden>되돌리기</button></span><small id="wcutupst" class="cutup-st"></small></div>
       <div class="prop"><span>프레임</span><button class="btn sm" id="wframereset">크기·모양 초기화</button></div>
+      <div class="prop"><span>테두리</span><span class="btnrow"><button class="btn sm" id="wborder" aria-pressed="false">테두리 끄기</button><button class="btn sm" id="wborderall" title="이 컷의 테두리 설정을 모든 씬의 모든 컷에">모든 컷에</button></span></div>
       <div class="prop"><span>씬 전체에</span><span class="btnrow"><button class="btn sm" id="wfitw" title="이 컷의 폭과 좌우 위치를 같은 씬의 모든 컷에">폭·좌우 맞춤</button><button class="btn sm" id="wfitgap" title="이 컷의 아래 간격을 같은 씬의 모든 컷 사이에">간격 맞춤</button></span></div>
       <div class="prop col"><span>시퀀스 템플릿 <small>(이 컷부터 몇 컷의 크기·간격·배경·전환·효과선을 저장해 다른 씬에 적용)</small></span><span class="btnrow"><button class="btn sm" id="wtplsave">이 컷부터 저장</button><select id="wtplsel" aria-label="시퀀스 템플릿"></select><button class="btn sm" id="wtplapply">이 컷부터 적용</button></span></div>
       <div class="prop"><span>식자</span><button class="btn sm" id="wletterreset">이 컷 식자 배치·스타일 초기화</button></div>

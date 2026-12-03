@@ -162,3 +162,51 @@ document.addEventListener('keydown',e=>{if(typeof CT_TAB==='undefined'||CT_TAB!=
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(k==='b'||k==='e'){document.querySelector(`#conti [data-inptool="${k==='b'?'brush':'erase'}"]`)?.click();e.stopPropagation()}
   else if(k==='['||k===']'){INP.size=Math.max(2,Math.round(INP.size*(k===']'?1.2:1/1.2)));const r=document.querySelector('#conti [data-inpsize]');if(r){r.value=INP.size;r.parentNode.querySelector('b').textContent=INP.size}e.stopPropagation()}},true);
+
+// ---------- §200 편집 컷 업스케일 — 지금 보이는 컷(프레임 크기 · 그림 맞추기 · 확대·이동)대로 잘라서 WebUI로 한 번 키움 ----------
+// 잘린 그림이 그 컷 그림(원본)이 되고 확대는 1배로 → 화면은 그대로, 픽셀만 커짐. ADetailer를 켜면 키운 그림에 얼굴(1st)·손(2nd)을 한 번 더(img2img는 건너뜀)
+// 사선 프레임은 칸을 감싸는 네모로 자름(모양은 프레임이 그대로 잘라 보여 줌) · 레이어 모드는 아직 안 됨 · 키우기 전 그림은 「되돌리기」로
+const CUTUP_PREV=new Map();var CUTUP_OPT={k:2,ad:false};try{Object.assign(CUTUP_OPT,JSON.parse(localStorage.getItem('rough-cutup')||'{}'))}catch(_){}
+const cutUpOptSave=()=>{try{localStorage.setItem('rough-cutup',JSON.stringify(CUTUP_OPT))}catch(_){}const k=$('#wcutupk'),a=$('#wcutupad');if(k)k.value=String(CUTUP_OPT.k);if(a)a.checked=!!CUTUP_OPT.ad};
+// 편집 도구 막대(컷을 고르면 나오는 줄)에 넣을 칸 — 그림이 있는 컷만
+function cutUpCtx(){const g=selGroup(),c=g&&cutUpRec(g);if(!c?.rec||layerOn())return '';return `<span class="cb-up"><select data-ctx="cutupk" aria-label="업스케일 배율">${[1.5,2,4].map(k=>`<option value="${k}"${+CUTUP_OPT.k===k?' selected':''}>×${k}</option>`).join('')}</select><label class="cb" title="키운 뒤 얼굴(1st)·손(2nd)을 ADetailer로 한 번 더"><input type="checkbox" data-ctx="cutupad"${CUTUP_OPT.ad?' checked':''}> ADetailer</label><button class="cb" data-ctx="cutup" title="지금 보이는 컷 모양대로 잘라서 WebUI 업스케일러로 키워요">잘라서 업스케일</button>${CUTUP_PREV.has(c.id)?'<button class="cb" data-ctx="cutupundo">업스케일 되돌리기</button>':''}</span>`}
+function cutUpRec(group){const [si]=pageKey(group).split(':').map(Number),i=+group.dataset.p,sc=SCENES[si];if(!sc)return null;const id=cutId(sc.id,i);return{si,i,id,rec:IMG.cut[id]}}
+// 보이는 영역 → 원본 픽셀 네모 {sx,sy,sw,sh,OW,OH}
+function cutUpBox(group,rec,OW,OH){const f=JSON.parse(group.dataset.frame),bx=f.x,y=f.y,bw=f.w,h=f.h,z=zoomOf(group),s=z.s>1?z.s:1,dx=s>1?z.dx||0:0,dy=s>1?z.dy||0:0;
+  const W=rec.w||OW,H=rec.h||OH;let ix,iy,iw,ih;const fh=bw*H/W;if(fh>=h){ix=bx;iw=bw;ih=fh;iy=y-(fh-h)*.25}else{ih=h;iw=h*W/H;ix=bx-(iw-bw)/2;iy=y}  // fitImage와 같음
+  const cx=bx+bw/2,cy=y+h/2,ux=X=>cx+(X-cx-dx)/s,uy=Y=>cy+(Y-cy-dy)/s;  // zoomTf 거꾸로
+  const X0=ux(bx),X1=ux(bx+bw),Y0=uy(y),Y1=uy(y+h);return{sx:(X0-ix)/iw*OW,sy:(Y0-iy)/ih*OH,sw:(X1-X0)/iw*OW,sh:(Y1-Y0)/ih*OH,fw:bw,fh:h}}
+async function cutUpCrop(group){const c=cutUpRec(group);if(!c||!c.rec)throw new Error('이 컷에는 넣은 그림이 없어요');const im=await inpLoadImg(c.rec.orig instanceof Blob?c.rec.orig:c.rec.src),OW=im.naturalWidth,OH=im.naturalHeight,b=cutUpBox(group,c.rec,OW,OH);
+  const cw=Math.max(8,Math.round(b.sw)),ch=Math.max(8,Math.round(b.sh)),cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.drawImage(im,b.sx,b.sy,b.sw,b.sh,0,0,cw,ch);return{...c,cv,box:b,OW,OH}}
+// ADetailer만(img2img 건너뜀): 키운 그림 그대로 얼굴·손만 다시
+async function cutUpAd(b64,W,H,si,i){const C=SDCOM,sl=[];let f=null;if(si===SCUR){const x=naiCuts().find(q=>q.i===i);try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}}
+  if(C.adModel)sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||['face',C.adTail].filter(Boolean).join(', '),ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:0,ad_denoising_strength:0.35,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES});
+  if(C.adModel2){const hp=sdAdHand();sl.push({ad_model:C.adModel2,ad_prompt:hp.pos,ad_negative_prompt:hp.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
+  if(!sl.length)return b64;const r8=v=>Math.max(64,Math.round(v/8)*8);
+  const r=await sdApi('/sdapi/v1/img2img',{init_images:[b64],prompt:f?.pos||'',negative_prompt:f?.neg||'',steps:+C.steps,sampler_name:C.sampler,scheduler:C.sched,cfg_scale:+C.cfg,seed:-1,width:r8(W),height:r8(H),denoising_strength:0,resize_mode:0,send_images:true,save_images:false,alwayson_scripts:{ADetailer:{args:[true,true,...sl]}}});
+  const o=(r.images||[])[0];if(!o)throw new Error('ADetailer가 그림을 돌려주지 않았어요');return o}
+async function cutUpGo(){const group=selGroup(),st=$('#wcutupst'),go=$('#wcutupgo');if(!group)return;if(layerOn()){toast('레이어 모드에서는 아직 안 돼요 · 레이어를 끄고 해 주세요');return}
+  if(!(sdBase()&&SD_CONN.state==='ok')){toast('먼저 SD WebUI 「연결 확인」을 해 주세요(콘티 → 그림 작업 맨 위)');return}
+  const k=+CUTUP_OPT.k||2,ad=!!CUTUP_OPT.ad,key=pageKey(group);if(go)go.disabled=true;$('.ctxbar [data-ctx=cutup]')?.setAttribute('disabled','');
+  const say=t=>{if(st)st.textContent=t;window.RoughWS?.flash?.(t)};
+  try{say('컷 모양대로 자르는 중');const c=await cutUpCrop(group),W=Math.round(c.cv.width*k),H=Math.round(c.cv.height*k);if(W>8192||H>8192)throw new Error(`너무 커요(${W}×${H}) · 배율을 낮춰 주세요`);
+    say(`×${k}로 키우는 중`);let b64=await sdExtras(c.cv.toDataURL('image/png').split(',')[1],{resize_mode:0,upscaling_resize:k});
+    if(ad){say('ADetailer로 얼굴·손 다듬는 중');b64=await cutUpAd(b64,W,H,c.si,c.i)}
+    const im=await inpLoadImg('data:image/png;base64,'+b64),o=document.createElement('canvas');o.width=W;o.height=H;o.getContext('2d').drawImage(im,0,0,W,H);  // ADetailer가 8배수로 바꾼 크기도 정확히 맞춤
+    const blob=await new Promise(ok=>o.toBlob(ok,'image/png')),file=new File([blob],`cut-${c.i+1}-up${k}.png`,{type:'image/png'}),sm=await shrink(file,1380),set=pageSettings(true,key);
+    CUTUP_PREV.set(c.id,{rec:{...c.rec},img:set.img?{...set.img}:undefined,key});
+    Object.assign(c.rec,{src:sm.src,w:sm.w,h:sm.h,orig:file,ow:W,oh:H,up:Math.round((c.rec.up||1)*k*100)/100,cutup:1});await idb.put(c.rec);
+    if(RoughGrammar.fromText(pagePanel(key))?.img)set.img={s:1,dx:0,dy:0};else delete set.img;saveScenes();renderWebtoon();
+    if(st)st.textContent=`${W}×${H} · 원본 받기로 받아요`;toast(`컷을 보이는 모양대로 잘라 ×${k}로 키웠어요${ad?' · ADetailer 적용':''} · ${W}×${H}`,3200)}
+  catch(e){if(st)st.textContent='';toast(e.message,4500)}finally{if(go)go.disabled=false;cutUpSync();window.RoughWS?.renderCtx?.()}}
+async function cutUpUndo(){const group=selGroup();if(!group)return;const c=cutUpRec(group),pv=c&&CUTUP_PREV.get(c.id);if(!pv)return;
+  IMG.cut[c.id]=pv.rec;await idb.put(pv.rec);const set=pageSettings(true,pv.key);if(pv.img)set.img=pv.img;else delete set.img;CUTUP_PREV.delete(c.id);saveScenes();renderWebtoon();const st=$('#wcutupst');if(st)st.textContent='';toast('업스케일 전으로 되돌렸어요');cutUpSync();window.RoughWS?.renderCtx?.()}
+function cutUpSync(){const g=selGroup(),c=g&&cutUpRec(g),go=$('#wcutupgo'),un=$('#wcutupundo'),bd=$('#wborder');if(bd){const nb=!!pageView()?.noBorder;bd.setAttribute('aria-pressed',nb);bd.textContent=nb?'테두리 켜기':'테두리 끄기'}if(!go)return;const con=sdBase()&&SD_CONN.state==='ok';
+  go.disabled=!c?.rec||layerOn();go.title=!c?.rec?'이 컷에는 넣은 그림이 없어요':!con?'SD WebUI 연결 확인이 필요해요(콘티 → 그림 작업)':'지금 보이는 컷 모양대로 잘라서 WebUI 업스케일러로 키워요';if(un)un.hidden=!(c&&CUTUP_PREV.has(c.id))}
+cutUpOptSave();$('#wcutupk')?.addEventListener('change',e=>{CUTUP_OPT.k=+e.target.value;cutUpOptSave()});$('#wcutupad')?.addEventListener('change',e=>{CUTUP_OPT.ad=e.target.checked;cutUpOptSave()});
+// §201 컷 테두리 끄기(이 컷 · 모든 컷에) — pageEdits.noBorder, 그림·여백은 그대로 선만 안 그림(내보내기도)
+function cutBorder(all){const key=pageSelection;if(!key)return;let on;if(all){on=!!pageView()?.noBorder;SCENES.forEach((_,si)=>scenePanels(si).forEach((p,i)=>{const st=pageSettings(true,`${si}:${cutSlot(p,i)}`);if(on)st.noBorder=true;else delete st.noBorder}))}else{const st=pageSettings(true,key);on=!st.noBorder;if(on)st.noBorder=true;else delete st.noBorder}
+  saveScenes();renderWebtoon();cutUpSync();window.RoughWS?.renderCtx?.();toast(`${all?'모든 컷':'이 컷'} 테두리를 ${on?'껐어요':'켰어요'}`)}
+$('#wborder')?.addEventListener('click',()=>cutBorder(false));$('#wborderall')?.addEventListener('click',()=>cutBorder(true));
+$('#wcutupgo')?.addEventListener('click',cutUpGo);$('#wcutupundo')?.addEventListener('click',cutUpUndo);
+{const _spc=selectPageCut;selectPageCut=function(g){_spc(g);try{cutUpSync()}catch(_){}}}

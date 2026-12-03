@@ -252,6 +252,27 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
   // §198 인페인트 ADetailer: 기본 끔 · 1st 얼굴 / 2nd 손 · 세기
   const iad = await ev(() => { const a0 = { ...INP.ad }, x = naiCuts()[0]; INP.ad = { face: false, hand: false, dn: 0.35 }; const r = { off: inpAdArgs(x) }; INP.ad = { face: true, hand: true, dn: 0.4 }; const A = inpAdArgs(x); r.on = [A.args[0], A.args[1], A.args[2].ad_model, A.args[2].ad_denoising_strength, A.args[3].ad_model]; INP.ad = { face: false, hand: true, dn: 0.3 }; r.hand = inpAdArgs(x).args.slice(2).map(s => s.ad_model); INP.ad = a0; return r; });
   assert(iad.off === null && JSON.stringify(iad.on) === '[true,false,"face_yolov8n.pt",0.4,"hand_yolov8n.pt"]' && JSON.stringify(iad.hand) === '["hand_yolov8n.pt"]', '인페인트 ADetailer: 끔이면 안 보냄 · 1st 얼굴 2nd 손 ' + JSON.stringify(iad));
+  // §200 편집 컷 업스케일: 보이는 컷 모양(확대 ×2)대로 잘라 ×2 → ADetailer(img2img 건너뜀) → 원본이 키운 그림 · 되돌리기 / §201 컷 테두리 끄기(이 컷 · 모든 컷에)
+  await ev(() => showView('webtoon')); await p.waitForTimeout(1500);
+  const cup = await ev(async () => { const grp = () => [...document.querySelectorAll('#reader [data-slot-index]')].find(e => e.closest('section')?.dataset.pageScene == String(SCUR) && e.dataset.p === '1');
+    const v = document.createElement('canvas'); v.width = 400; v.height = 400; const g = v.getContext('2d'); [['#f00', 0, 0], ['#0f0', 200, 0], ['#00f', 0, 200], ['#000', 200, 200]].forEach(([c, x, y]) => { g.fillStyle = c; g.fillRect(x, y, 200, 200); });
+    const f = await new Promise(ok => v.toBlob(b => ok(new File([b], 'q.png', { type: 'image/png' })))); f.naiOrig = { w: 400, h: 400 }; await attachCut(f, 1); renderWebtoon(); await new Promise(r => setTimeout(r, 300));
+    const r = {}, bd = () => grp().innerHTML.includes('stroke="#222"'); selectPageCut(null); r.b0 = bd(); selectPageCut(grp());
+    document.querySelector('.ctxbar [data-ctx=border]').click(); await new Promise(q => setTimeout(q, 200)); selectPageCut(null); r.b1 = bd(); selectPageCut(grp());
+    document.querySelector('.ctxbar [data-ctx=borderall]').click(); r.all = SCENES.every((_, si) => scenePanels(si).every((q, i) => !!pageSettings(false, `${si}:${cutSlot(q, i)}`)?.noBorder));
+    document.querySelector('.ctxbar [data-ctx=border]').click(); document.querySelector('.ctxbar [data-ctx=borderall]').click(); r.none = SCENES.every((_, si) => scenePanels(si).every((q, i) => !pageSettings(false, `${si}:${cutSlot(q, i)}`)?.noBorder)); selectPageCut(grp());
+    r.ctx = ['cutupk', 'cutupad', 'cutup'].every(k => document.querySelector(`.ctxbar [data-ctx=${k}]`));
+    const key = pageKey(grp()); pageSettings(true, key).img = { s: 2, dx: 0, dy: 0 }; saveScenes(); renderWebtoon(); selectPageCut(grp());
+    const c = await cutUpCrop(grp()); r.crop = [c.cv.width, c.cv.height, Math.round(c.box.sw), Math.round(c.box.sw / c.box.fw * 1000)];
+    const api = SDCOM.api, st = SD_CONN.state, old = sdApi, ko = { ...CUTUP_OPT }; SDCOM.api = 'http://mock'; SD_CONN.state = 'ok'; r.calls = [];
+    sdApi = async (path, body) => { r.calls.push(path); if (path === '/sdapi/v1/extra-single-image') { const im = new Image(); im.src = 'data:image/png;base64,' + body.image; await im.decode(); const q = document.createElement('canvas'); q.width = im.naturalWidth * body.upscaling_resize; q.height = im.naturalHeight * body.upscaling_resize; q.getContext('2d').drawImage(im, 0, 0, q.width, q.height); return { image: q.toDataURL().split(',')[1] }; } if (path === '/sdapi/v1/img2img') { const a = body.alwayson_scripts.ADetailer.args; r.ad = [a[0], a[1], body.denoising_strength, a.length]; return { images: [body.init_images[0]] }; } return {}; };
+    try { CUTUP_OPT.k = 2; CUTUP_OPT.ad = true; await cutUpGo(); const rec = IMG.cut[cutId(SCENES[SCUR].id, 1)]; r.rec = [rec.ow, rec.oh, rec.ow === c.cv.width * 2, rec.cutup]; r.zoom = pageView(key)?.img?.s || 1; r.undoBtn = !!document.querySelector('.ctxbar [data-ctx=cutupundo]');
+      await cutUpUndo(); const r2 = IMG.cut[cutId(SCENES[SCUR].id, 1)]; r.undone = [r2.ow, !r2.cutup, pageView(key)?.img?.s]; }
+    finally { sdApi = old; SDCOM.api = api; SD_CONN.state = st; Object.assign(CUTUP_OPT, ko); cutUpOptSave(); }
+    return r; });
+  assert(cup.b0 && !cup.b1 && cup.all && cup.none, '컷 테두리 끄기 · 모든 컷에 ' + JSON.stringify(cup));
+  assert(cup.ctx && cup.crop[0] === cup.crop[2] && cup.calls.join() === '/sdapi/v1/extra-single-image,/sdapi/v1/img2img' && cup.ad[0] === true && cup.ad[1] === true && cup.ad[2] === 0 && cup.ad[3] === 4 && cup.rec[2] && cup.rec[3] === 1 && cup.zoom === 1 && cup.undoBtn && cup.undone[0] === 400 && cup.undone[1] && cup.undone[2] === 2, '편집 컷 업스케일(확대대로 자르기 · ×2 · ADetailer · 되돌리기) ' + JSON.stringify(cup));
+  await ev(() => showView('layout')); await p.waitForTimeout(500);
   // §199 인페인트 업스케일: ×2 → 바탕·마스크·붓 자국이 같이 커짐 · 키운 그림 위에 인페인트 · 내보내면 키운 크기
   const iup = await ev(async () => { const v = document.createElement('canvas'); v.width = 600; v.height = 840; const g = v.getContext('2d'); g.fillStyle = '#cde'; g.fillRect(0, 0, 600, 840); const f = await new Promise(ok => v.toBlob(b => ok(new File([b], 'u.png', { type: 'image/png' })))); f.naiOrig = { w: 600, h: 840 }; await attachCut(f, 1);
     const api = SDCOM.api, st = SD_CONN.state, old = sdApi; SDCOM.api = 'http://mock'; SD_CONN.state = 'ok';
