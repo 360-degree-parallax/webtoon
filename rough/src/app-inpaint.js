@@ -10,8 +10,8 @@ INP.ad={face:false,hand:false,dn:0.35};try{Object.assign(INP.ad,JSON.parse(local
 const inpAdSave=()=>{try{localStorage.setItem('rough-inp-ad',JSON.stringify(INP.ad))}catch(_){}};
 // WebUI ADetailer args: [켬, img2img 건너뛰기 안 함, 1st…, 2nd…]
 function inpAdArgs(x){const A=INP.ad,C=SDCOM,sl=[];if(!A.face&&!A.hand)return null;
-  if(A.face&&C.adModel){let f=null;try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||'',ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
-  if(A.hand&&C.adModel2){const h=sdAdHand();sl.push({ad_model:C.adModel2,ad_prompt:h.pos,ad_negative_prompt:h.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
+  if(A.face&&C.adModel){let f=null;try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}sl.push({ad_model:C.adModel,ad_prompt:sdAdLora(f?.adPos||'',INP.prompt||f?.pos),ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:+A.dn,...sdAdBox()})}  // §203 LoRA · 1024
+  if(A.hand&&C.adModel2){const h=sdAdHand(INP.prompt);sl.push({ad_model:C.adModel2,ad_prompt:h.pos,ad_negative_prompt:h.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+A.dn,...sdAdBox()})}
   return sl.length?{args:[true,false,...sl]}:null}
 // §199 인페인트 업스케일: 고른 결과(없으면 원본)를 WebUI 업스케일러(공통 세팅 Hires upscaler · Extras)로 키움 → 키운 그림이 바탕 + 결과 1이 됨
 const INP_UP=[1.5,2,4],INP_UP_MAX=8192;
@@ -206,8 +206,8 @@ async function cutUpCrop(group){const c=cutUpRec(group);if(!c||!c.rec)throw new 
   const cw=Math.max(8,Math.round(b.sw)),ch=Math.max(8,Math.round(b.sh)),cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.drawImage(im,b.sx,b.sy,b.sw,b.sh,0,0,cw,ch);return{...c,cv,box:b,OW,OH}}
 // ADetailer만(img2img 건너뜀): 키운 그림 그대로 얼굴·손만 다시
 async function cutUpAd(b64,W,H,si,i){const C=SDCOM,sl=[];let f=null;if(si===SCUR){const x=naiCuts().find(q=>q.i===i);try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}}
-  if(C.adModel)sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||['face',C.adTail].filter(Boolean).join(', '),ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:0,ad_denoising_strength:0.35,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES});
-  if(C.adModel2){const hp=sdAdHand();sl.push({ad_model:C.adModel2,ad_prompt:hp.pos,ad_negative_prompt:hp.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
+  if(C.adModel)sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||['face',C.adTail].filter(Boolean).join(', '),ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:0,ad_denoising_strength:0.35,...sdAdBox()});
+  if(C.adModel2){const hp=sdAdHand(f?.pos);sl.push({ad_model:C.adModel2,ad_prompt:hp.pos,ad_negative_prompt:hp.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,...sdAdBox()})}
   if(!sl.length)return b64;const r8=v=>Math.max(64,Math.round(v/8)*8);
   const r=await sdApi('/sdapi/v1/img2img',{init_images:[b64],prompt:f?.pos||'',negative_prompt:f?.neg||'',steps:+C.steps,sampler_name:C.sampler,scheduler:C.sched,cfg_scale:+C.cfg,seed:-1,width:r8(W),height:r8(H),denoising_strength:0,resize_mode:0,send_images:true,save_images:false,alwayson_scripts:{ADetailer:{args:[true,true,...sl]}}});
   const o=(r.images||[])[0];if(!o)throw new Error('ADetailer가 그림을 돌려주지 않았어요');return o}

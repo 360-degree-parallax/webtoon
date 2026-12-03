@@ -3485,7 +3485,11 @@ function sdFace(name){const src=String(sdBaseOf(name).pos||NAITAGS[name]||'').re
   const g=sdTags(src).map(sdName).find(t=>/^(1boy|1girl|boy|girl)$/.test(t))||'';
   return{tags,gender:g?(/boy/.test(g)?'1boy':'1girl'):'',male:/boy/.test(g)||/\b(male|man)\b/.test(src)}}
 // §194 ADetailer 2nd(손) 프롬프트 — 그림체 꼬리를 붙여 손만 다시 그림
-const sdAdHand=()=>({pos:[SDCOM.adHand,SDCOM.adTail].filter(Boolean).join(', '),neg:SDCOM.adHandNeg||''});
+// §203 ADetailer 품질: 얼굴·손 다시 그리기에도 본 프롬프트의 LoRA를 붙임(없으면 그림체·얼굴이 원본과 달라짐) · 칸마다 1024 정사각으로 · 둘레 여유 64
+const SD_AD_PAD=64,sdPosLoras=pos=>String(pos||'').match(/<lora:[^>]+>/gi)||[];
+const sdAdLora=(ad,pos)=>{const L=[...new Set(sdPosLoras(pos))].filter(l=>!String(ad||'').toLowerCase().includes(l.toLowerCase()));return L.length?[...L,ad].filter(Boolean).join(', '):ad};
+const sdAdHand=pos=>({pos:sdAdLora([SDCOM.adHand,SDCOM.adTail].filter(Boolean).join(', '),pos),neg:SDCOM.adHandNeg||''});
+const sdAdBox=()=>({ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:SD_AD_PAD,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES});
 // ADetailer 켜기·끄기 판단 → {on, dn, why}
 // ADetailer: 컷에서 직접 켬/끔·세기를 정했으면 그 값, 아니면 자동 판단
 function sdAd(x,P){const a=sdAdAuto(x,P),v=sdEdit(x.i,'sdad'),dn=sdEdit(x.i,'sdaddn'),d0=a.dn||P.adDn||0.4;
@@ -3528,7 +3532,7 @@ function sdFin(x,P){const b=sdBuild(x),o=x.o,who=(o.layerCast||[]).map(c=>c.name
   let adPos=K?.adPos?sdMapTags(K.adPos.replace(/\{구도\}/g,uniqTags([...comp,...angAd]).join(', ')).replace(/\{표정\}/g,uniqTags(exprTags).join(', ')),t=>t):uniqTags([F.gender,'face',...comp,...angAd,...F.tags,...exprTags,...tail].filter(Boolean)).join(', ');
   const adNames=new Set(sdTags(adPos).map(sdName));
   const adNeg=uniqTags([...sdTags(K?.adNeg||SDCOM.adNeg),...propNames.map(t=>`(${t}:1.4)`)]).filter(t=>!adNames.has(sdName(t))).join(', ');
-  const e=promptEditOf(x.i);if(e?.sdad!=null)adPos=e.sdad;
+  adPos=sdAdLora(adPos,pos);const e=promptEditOf(x.i);if(e?.sdad!=null)adPos=e.sdad;
   return{pos,neg,adPos,adNeg,note,C:b.C,E,K,slots:b.slots,fixed:b.fixed}}
 // 크기: 컷에서 직접 정했으면(sdw·sdh, 64 배수) 그 값, 아니면 자동(인페인트 정사각 · 레퍼런스 비율 · 컷 비율)
 const sdSize=(x,P)=>{const w=sdEdit(x.i,'sdw'),h=sdEdit(x.i,'sdh');return w!=null&&h!=null?[+w,+h]:sdSizeAuto(x,P)};
@@ -3549,7 +3553,7 @@ function sdInfo(x,P){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),L=sdPlan(x,P);
   else if(P.hires)a.push(`Denoising strength: ${C.hrDn}`,`Hires upscale: ${C.hrScale}`,`Hires upscaler: ${C.hrUp}`);else if(P.dn!=null)a.push(`Denoising strength: ${P.dn}`);
   if(P.inp)a.push(`Mask blur: ${P.inp.blur}`,'Inpaint area: Only masked',`Masked area padding: ${P.inp.pad}`,'Masked content: original');
   if(P.cn)a.push(`ControlNet 0: "Module: ${C.cnMod}, Model: ${C.cnModel}, Weight: ${P.cn[0]}, Resize Mode: Crop and Resize, Guidance Start: ${P.cn[1]}, Guidance End: ${P.cn[2]}, Pixel Perfect: True, Control Mode: Balanced"`);
-  if(ad.on)a.push(`ADetailer model: ${C.adModel}`,`ADetailer prompt: ${sdQ(f.adPos)}`,`ADetailer negative prompt: ${sdQ(f.adNeg)}`,`ADetailer confidence: ${C.adConf}`,'ADetailer mask only top k largest: 1',`ADetailer denoising strength: ${ad.dn}`,'ADetailer inpaint only masked: True','ADetailer inpaint padding: 32','ADetailer use inpaint width height: True',`ADetailer inpaint width: ${SD_AD_RES}`,`ADetailer inpaint height: ${SD_AD_RES}`,...(C.adModel2?[`ADetailer model 2nd: ${C.adModel2}`,`ADetailer prompt 2nd: ${sdQ(sdAdHand().pos)}`,`ADetailer negative prompt 2nd: ${sdQ(sdAdHand().neg)}`,`ADetailer confidence 2nd: ${C.adConf2}`,`ADetailer denoising strength 2nd: ${C.adDn2}`,'ADetailer inpaint only masked 2nd: True','ADetailer inpaint padding 2nd: 32']:[]));
+  if(ad.on)a.push(`ADetailer model: ${C.adModel}`,`ADetailer prompt: ${sdQ(f.adPos)}`,`ADetailer negative prompt: ${sdQ(f.adNeg)}`,`ADetailer confidence: ${C.adConf}`,'ADetailer mask only top k largest: 1',`ADetailer denoising strength: ${ad.dn}`,'ADetailer inpaint only masked: True',`ADetailer inpaint padding: ${SD_AD_PAD}`,'ADetailer use inpaint width height: True',`ADetailer inpaint width: ${SD_AD_RES}`,`ADetailer inpaint height: ${SD_AD_RES}`,...(C.adModel2?[`ADetailer model 2nd: ${C.adModel2}`,`ADetailer prompt 2nd: ${sdQ(sdAdHand(f.pos).pos)}`,`ADetailer negative prompt 2nd: ${sdQ(sdAdHand().neg)}`,`ADetailer confidence 2nd: ${C.adConf2}`,`ADetailer denoising strength 2nd: ${C.adDn2}`,'ADetailer inpaint only masked 2nd: True',`ADetailer inpaint padding 2nd: ${SD_AD_PAD}`,'ADetailer use inpaint width height 2nd: True',`ADetailer inpaint width 2nd: ${SD_AD_RES}`,`ADetailer inpaint height 2nd: ${SD_AD_RES}`]:[]));
   return `${f.pos}\nNegative prompt: ${f.neg}\n${a.join(', ')}`}
 const sdCopy=x=>{const s=sdBuild(x);return `${s.pos}\nNegative prompt: ${s.neg}`};  // 프롬프트만(포지티브 + 네거티브)
 const sdCopyP=(x,P)=>{const f=sdFin(x,P);return `${f.pos}\nNegative prompt: ${f.neg}`};
@@ -3637,7 +3641,7 @@ function sdPayload(x,P,b64){const C=sdComOf(x),f=sdFin(x,P),ad=sdAd(x,P),L=sdPla
   // 샘플러는 'Use same sampler'를 API가 거절(bad sampler name)해서 첫 패스와 같은 이름을 그대로 보냄 — 작가 WebUI(Forge)에서 확인
   if(pl.enable_hr)Object.assign(pl,{hr_checkpoint_name:'Use same checkpoint',hr_additional_modules:['Use same choices'],hr_sampler_name:pl.sampler_name,hr_scheduler:pl.scheduler});
   if(P.cn)pl.alwayson_scripts.controlnet={args:[{enabled:true,module:C.cnMod,model:sdCnModel(),weight:P.cn[0],guidance_start:P.cn[1],guidance_end:P.cn[2],pixel_perfect:true,resize_mode:'Crop and Resize',control_mode:'Balanced',image:b64}]};
-  if(ad.on)pl.alwayson_scripts.ADetailer={args:[true,false,{ad_model:C.adModel,ad_prompt:f.adPos,ad_negative_prompt:f.adNeg,ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:ad.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES},...(C.adModel2?[{ad_model:C.adModel2,ad_prompt:sdAdHand().pos,ad_negative_prompt:sdAdHand().neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32}]:[])]};  // §194 1st 얼굴 · 2nd 손
+  if(ad.on)pl.alwayson_scripts.ADetailer={args:[true,false,{ad_model:C.adModel,ad_prompt:f.adPos,ad_negative_prompt:f.adNeg,ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:ad.dn,...sdAdBox()},...(C.adModel2?[{ad_model:C.adModel2,ad_prompt:sdAdHand(f.pos).pos,ad_negative_prompt:sdAdHand().neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,...sdAdBox()}]:[])]};  // §194 1st 얼굴 · 2nd 손
   return pl}
 const pngSize=u8=>u8.length>24&&u8[1]===80?[(u8[16]<<24|u8[17]<<16|u8[18]<<8|u8[19])>>>0,(u8[20]<<24|u8[21]<<16|u8[22]<<8|u8[23])>>>0]:[0,0];
 async function sdGen(i){const x=naiCuts()[i];if(!x)return;const P=sdpOf(x),src=P.id==='merge'?dImg(i,'final'):dImg(i,'sketch');
@@ -4011,8 +4015,8 @@ INP.ad={face:false,hand:false,dn:0.35};try{Object.assign(INP.ad,JSON.parse(local
 const inpAdSave=()=>{try{localStorage.setItem('rough-inp-ad',JSON.stringify(INP.ad))}catch(_){}};
 // WebUI ADetailer args: [켬, img2img 건너뛰기 안 함, 1st…, 2nd…]
 function inpAdArgs(x){const A=INP.ad,C=SDCOM,sl=[];if(!A.face&&!A.hand)return null;
-  if(A.face&&C.adModel){let f=null;try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||'',ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
-  if(A.hand&&C.adModel2){const h=sdAdHand();sl.push({ad_model:C.adModel2,ad_prompt:h.pos,ad_negative_prompt:h.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+A.dn,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
+  if(A.face&&C.adModel){let f=null;try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}sl.push({ad_model:C.adModel,ad_prompt:sdAdLora(f?.adPos||'',INP.prompt||f?.pos),ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:1,ad_denoising_strength:+A.dn,...sdAdBox()})}  // §203 LoRA · 1024
+  if(A.hand&&C.adModel2){const h=sdAdHand(INP.prompt);sl.push({ad_model:C.adModel2,ad_prompt:h.pos,ad_negative_prompt:h.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+A.dn,...sdAdBox()})}
   return sl.length?{args:[true,false,...sl]}:null}
 // §199 인페인트 업스케일: 고른 결과(없으면 원본)를 WebUI 업스케일러(공통 세팅 Hires upscaler · Extras)로 키움 → 키운 그림이 바탕 + 결과 1이 됨
 const INP_UP=[1.5,2,4],INP_UP_MAX=8192;
@@ -4207,8 +4211,8 @@ async function cutUpCrop(group){const c=cutUpRec(group);if(!c||!c.rec)throw new 
   const cw=Math.max(8,Math.round(b.sw)),ch=Math.max(8,Math.round(b.sh)),cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.drawImage(im,b.sx,b.sy,b.sw,b.sh,0,0,cw,ch);return{...c,cv,box:b,OW,OH}}
 // ADetailer만(img2img 건너뜀): 키운 그림 그대로 얼굴·손만 다시
 async function cutUpAd(b64,W,H,si,i){const C=SDCOM,sl=[];let f=null;if(si===SCUR){const x=naiCuts().find(q=>q.i===i);try{f=x?sdFin(x,sdpOf(x)):null}catch(_){}}
-  if(C.adModel)sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||['face',C.adTail].filter(Boolean).join(', '),ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:0,ad_denoising_strength:0.35,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32,ad_use_inpaint_width_height:true,ad_inpaint_width:SD_AD_RES,ad_inpaint_height:SD_AD_RES});
-  if(C.adModel2){const hp=sdAdHand();sl.push({ad_model:C.adModel2,ad_prompt:hp.pos,ad_negative_prompt:hp.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,ad_inpaint_only_masked:true,ad_inpaint_only_masked_padding:32})}
+  if(C.adModel)sl.push({ad_model:C.adModel,ad_prompt:f?.adPos||['face',C.adTail].filter(Boolean).join(', '),ad_negative_prompt:f?.adNeg||C.adNeg||'',ad_confidence:+C.adConf,ad_mask_k_largest:0,ad_denoising_strength:0.35,...sdAdBox()});
+  if(C.adModel2){const hp=sdAdHand(f?.pos);sl.push({ad_model:C.adModel2,ad_prompt:hp.pos,ad_negative_prompt:hp.neg,ad_confidence:+C.adConf2,ad_denoising_strength:+C.adDn2,...sdAdBox()})}
   if(!sl.length)return b64;const r8=v=>Math.max(64,Math.round(v/8)*8);
   const r=await sdApi('/sdapi/v1/img2img',{init_images:[b64],prompt:f?.pos||'',negative_prompt:f?.neg||'',steps:+C.steps,sampler_name:C.sampler,scheduler:C.sched,cfg_scale:+C.cfg,seed:-1,width:r8(W),height:r8(H),denoising_strength:0,resize_mode:0,send_images:true,save_images:false,alwayson_scripts:{ADetailer:{args:[true,true,...sl]}}});
   const o=(r.images||[])[0];if(!o)throw new Error('ADetailer가 그림을 돌려주지 않았어요');return o}
