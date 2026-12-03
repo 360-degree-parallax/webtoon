@@ -324,6 +324,14 @@ test('콘티 그림 작업 탭: 스케치 → NovelAI 초안(img2img) → SD 프
   assert(await ev(() => { const c = document.querySelector('#conti .ucard[data-ct="0"]'), pn = c.querySelector('.cv-panel[data-panel="inpaint"]'); return c.dataset.stage === 'inpaint' && !pn.hidden && pn.classList.contains('enter') && c.querySelector('.cv-seg').style.getPropertyValue('--k') === '2' && !!pn.querySelector('[data-dwsdpp]') && !pn.querySelector('[data-dwsdp]'); }), '컷 카드 단계 바꾸기(다시 그리지 않고 · 알약 이동 · 인페인트는 후보정 프리셋만)');
   await ev(() => document.querySelector('#conti .ucard[data-ct="0"] .cv-panel[data-panel="inpaint"] [data-dwsdpp][data-v="eye"]').click()); await p.waitForTimeout(200);
   assert(await ev(() => sdEdit(0, 'sdpp') === 'eye' && /⑤ 눈/.test(document.querySelector('#conti .ucard[data-ct="0"] .cv-panel[data-panel="inpaint"] .dw-pn').textContent)), '인페인트 프리셋 고르기(⑤ 눈)');
+  // 인페인트 창: 그림 직접 넣기 → 파일로 받기 → 컷 그림으로 저장
+  await ev(async () => { const c = document.createElement('canvas'); c.width = 300; c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#c9e'; g.fillRect(0, 0, 300, 500); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 'inp.png', { type: 'image/png' }), '0|inp'); });
+  assert(await ev(() => { const r = IMG.inp[inpId(SCENES[SCUR].id, 0)], pn = document.querySelector('#conti .ucard[data-ct="0"] .cv-panel[data-panel="inpaint"]'); return r && r.orig instanceof Blob && r.ow === 300 && r.oh === 500 && !pn.hidden && !!pn.querySelector('[data-inpsave="0"]') && !!pn.querySelector('[data-inpdel="0"]') && pn.querySelector('[data-dslot="0|inp"] img'); }), '인페인트 창에 그림 직접 넣기(원본 보관 · 인페인트 단계 유지)');
+  await ev(() => { window._dl = []; window._ac = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window._dl.push(this.download); }; });
+  await ev(() => document.querySelector('#conti [data-inpdl="0"]').click()); await p.waitForTimeout(300);
+  assert(await ev(() => { HTMLAnchorElement.prototype.click = window._ac; return window._dl.length === 1 && /컷1-인페인트-300x500\.png$/.test(window._dl[0]); }), '인페인트 창에서 파일로 받기');
+  await ev(() => document.querySelector('#conti [data-inpsave="0"]').click()); await p.waitForTimeout(500);
+  assert(await ev(() => { const c = cutImg(SCUR, 0, state.panels[0]); return c && c.orig instanceof Blob && c.ow === 300 && c.oh === 500 && !IMG.inp[inpId(SCENES[SCUR].id, 0)]; }), '컷 그림으로 저장(원본 크기) · 직접 넣은 그림은 비움');
   await ev(() => document.querySelector('#conti [data-cvview][data-v="prompt"]').click()); await p.waitForTimeout(400);
   assert(await ev(() => CT_VIEW === 'prompt' && [...document.querySelectorAll('#conti .ucard')].every(c => !c.querySelector('.cv-panel[data-panel="prompt"]').hidden)), '보기 「프롬프트」로 돌아옴');
   await ev(() => { setSdEdit(0, 'sdpp', null); localStorage.setItem('rough-ct-view', 'auto'); CT_VIEW = 'auto'; });
