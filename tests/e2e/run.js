@@ -271,6 +271,9 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
     r.after = document.querySelectorAll('#conti .sdmeta-t tr.diff').length; r.adl = sdFin(x, P).adPos;
     for (const f2 of SD_CUT_F) setSdEdit(x.i, f2, null); setPromptEdit(x.i, 'sdpos', null, null); setPromptEdit(x.i, 'sdneg', null, null); setPromptEdit(x.i, 'sdad', null, null); Object.assign(SDCOM, com0); saveSdCom(); SD_META = null; renderConti(); return r; });
   assert(meta.ok && meta.panel && meta.diff >= 5 && meta.cnNote && JSON.stringify(meta.com) === '["DPM++ 2M","Karras",30,6,"face_yolov8s.pt"]' && JSON.stringify(meta.pl) === '[832,1216,30,6,false,false,true,-1]' && meta.after < meta.diff && /^<lora:a:0\.6>, face, smile$/.test(meta.adl), 'PNG 정보로 세팅: 읽기 · 비교 · 적용 ' + JSON.stringify(meta));
+  // §208 컷 카드 「인페인트로」: 「프롬프트만」 자리 → 그 컷을 인페인트 탭에서 엶
+  const winp = await ev(async () => { CT_TAB = 'draw'; renderConti(); const r = { old: !!document.querySelector('#conti [data-dwcopy][data-k="prompt"]') }; const b = document.querySelector('#conti .dcard [data-dwinp]'); r.btn = b?.textContent; const i = +b.dataset.dwinp; b.click(); r.tab = CT_TAB; r.cur = CT_CUR === i; await new Promise(ok => setTimeout(ok, 300)); r.inp = !!document.querySelector('#conti .inp, #conti .inp-drop'); CT_TAB = 'draw'; renderConti(); return r; });
+  assert(!winp.old && winp.btn === '인페인트로' && winp.tab === 'inpaint' && winp.cur && winp.inp, '컷 카드 「인페인트로」 → 인페인트 탭: ' + JSON.stringify(winp));
   // §200 편집 컷 업스케일: 보이는 컷 모양(확대 ×2)대로 잘라 ×2 → ADetailer(img2img 건너뜀) → 원본이 키운 그림 · 되돌리기 / §201 컷 테두리 끄기(이 컷 · 모든 컷에)
   await ev(() => showView('webtoon')); await p.waitForTimeout(1500);
   const cup = await ev(async () => { const grp = () => [...document.querySelectorAll('#reader [data-slot-index]')].find(e => e.closest('section')?.dataset.pageScene == String(SCUR) && e.dataset.p === '1');
